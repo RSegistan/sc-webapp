@@ -102,7 +102,7 @@ test("host creates and rotates invitations, reviews current guests, and copies t
 
 test("the catering copy includes changes made after the host opens the dashboard", async ({ page, context, request }) => {
   const invitation = await createInvitation({ label: "Catering fixture", seatAllowance: 1 });
-  await saveHostRsvp(invitation.id, { attendance: "dinner", attendees: [{ name: "Riley Guest", dietary: "restriction", note: "Original sample note" }] });
+  await saveHostRsvp(invitation.id, { attendance: "dinner", attendees: [{ name: "Riley Guest", dietary: "restriction", note: "Original sample note" }] }, invitation.editRevision);
   await reviewRsvp(invitation.id, { decision: "approve", listVersion: 1 });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await signIn(page);
@@ -116,12 +116,18 @@ test("the catering copy includes changes made after the host opens the dashboard
 
   await page.getByRole("button", { name: "Copy summary" }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("Riley Guest: Updated sample note");
+
+  await page.evaluate(() => navigator.clipboard.writeText("Existing clipboard contents"));
+  await page.route("**/host/api", (route) => route.fulfill({ status: 503, json: { error: "Could not load the latest guest list." } }), { times: 1 });
+  await page.getByRole("button", { name: "Copy summary" }).click();
+  await expect(page.getByRole("status")).toHaveText("Could not load the latest guest list. Try again.");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Existing clipboard contents");
 });
 
 test("co-host can make a late attendance edit to an existing approved RSVP after guest changes close @closed", async ({ page }) => {
   test.skip(process.env.E2E_CLOSED !== "1", "Run in the cutoff test environment.");
   const invitation = await createInvitation({ label: "Approved late edit", seatAllowance: 1 });
-  await saveHostRsvp(invitation.id, { attendance: "dinner", attendees: [{ name: "Approved guest", dietary: "none" }] });
+  await saveHostRsvp(invitation.id, { attendance: "dinner", attendees: [{ name: "Approved guest", dietary: "none" }] }, invitation.editRevision);
   await reviewRsvp(invitation.id, { decision: "approve", listVersion: 1 });
   await signIn(page, process.env.E2E_COHOST_USERNAME!, process.env.E2E_COHOST_PASSWORD!);
   const card = page.locator("article.invitation-card").filter({ hasText: "Approved late edit" });

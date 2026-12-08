@@ -1,6 +1,6 @@
 # New Year's Eve invitation and RSVP
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
@@ -89,7 +89,7 @@ Create a mobile-first invitation for this event. Each person or group receives a
 - Check that a two-seat invitation accepts one or two attendees and rejects a third without changing the saved response. Cover required dietary answers for dinner and an after-party-only response without dietary answers.
 - Exercise host approval, an attendance-only edit, a guest-name edit that returns to pending, stale approval rejection, and cancellation. Check the cutoff from both guest and host views, including after-cutoff host edits.
 - Verify that a pending RSVP contributes zero confirmed guests. Two confirmed guests attending both parts add two to each headcount. Check that the catering summary reflects the latest confirmed dinner guests. Read the result as a host or co-host and verify that guest access cannot reach the dashboard.
-- Exercise the guest form at phone and desktop widths, including keyboard navigation and recovery after invalid input. The [prototype walkthrough](prototype/ui-taste/visual-evidence.json) is prior art for these flows. The workspace currently contains a prototype and its browser evidence, with the deployed app and its automated tests still to be built.
+- Exercise the guest form at phone and desktop widths, including keyboard navigation and recovery after invalid input. The [prototype walkthrough](prototype/ui-taste/visual-evidence.json) is the reference for these flows.
 
 ## Out of Scope
 
@@ -102,6 +102,7 @@ Create a mobile-first invitation for this event. Each person or group receives a
 - The [approved interactive prototype](prototype/invitation.html) is the layout and interaction reference. The live event uses the confirmed address and map link in [Invitation details](issues/03-invitation-details.md).
 - The approved burgundy heading text measures 2.15:1 contrast on the black background. See the [visual verification](prototype/ui-taste/visual-evidence.json).
 - See [Deployment stack](issues/01-deployment-stack.md) and the [deployment research](research/deployment-stack.md) for environment isolation, migrations, and auth setup.
+- The implementation is on `nye-2026-integration`. See [release and verification](issues/13-release-and-verification.md) for the local test results and review fixes.
 
 ### UI SDK setup
 

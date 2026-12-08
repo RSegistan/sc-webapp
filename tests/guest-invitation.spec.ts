@@ -105,7 +105,7 @@ test("a guest who reaches the cutoff while editing sees the latest saved RSVP", 
 test("closed invitations show the saved response without edit controls @closed", async ({ page }) => {
   test.skip(process.env.E2E_CLOSED !== "1", "Run in the cutoff test environment.");
   const created = await invitation();
-  await saveHostRsvp(created.id, { attendance: "dinner", attendees: [{ name: "Casey Guest", dietary: "none" }] });
+  await saveHostRsvp(created.id, { attendance: "dinner", attendees: [{ name: "Casey Guest", dietary: "none" }] }, created.editRevision);
   await page.goto(`/i/${created.token}`);
   await expect(page.getByText("RSVPs closed")).toBeVisible();
   await expect(page.getByText("Casey Guest")).toBeVisible();

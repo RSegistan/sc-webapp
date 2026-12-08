@@ -12,5 +12,5 @@ export default async function HostPage() {
   const session = await getHostSession(await headers());
   if (!session) redirect("/host/sign-in");
   const invitations = await listInvitations();
-  return <HostDashboard initialInvitations={invitations} />;
+  return <HostDashboard initialInvitations={invitations} origin={new URL(process.env.BETTER_AUTH_URL!).origin} />;
 }

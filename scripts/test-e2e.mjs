@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -57,22 +57,16 @@ try {
   run("pg_ctl", ["-D", dataDir, "-l", join(testDir, "postgres.log"), "-o", `-h 127.0.0.1 -p ${postgresPort} -c unix_socket_directories=''`, "-w", "start"]);
   started = true;
 
-  if (existsSync("drizzle/meta/_journal.json")) {
-    run("npm", ["exec", "--", "drizzle-kit", "migrate"], env);
-  } else {
-    run("npm", ["exec", "--", "drizzle-kit", "push", "--schema=lib/db/*-schema.ts", "--dialect=postgresql", `--url=${env.DATABASE_URL}`], env);
-  }
-  if (existsSync("scripts/provision-host.ts")) {
-    const provision = ["exec", "--", "tsx", "scripts/provision-host.ts"];
-    run("npm", provision, env);
-    run("npm", provision, {
-      ...env,
-      HOST_USERNAME: env.E2E_COHOST_USERNAME,
-      HOST_PASSWORD: env.E2E_COHOST_PASSWORD,
-      HOST_NAME: "Sample Co-host",
-      HOST_EMAIL: "cohost@example.com",
-    });
-  }
+  run("npm", ["exec", "--", "drizzle-kit", "migrate"], env);
+  const provision = ["exec", "--", "tsx", "scripts/provision-host.ts"];
+  run("npm", provision, env);
+  run("npm", provision, {
+    ...env,
+    HOST_USERNAME: env.E2E_COHOST_USERNAME,
+    HOST_PASSWORD: env.E2E_COHOST_PASSWORD,
+    HOST_NAME: "Sample Co-host",
+    HOST_EMAIL: "cohost@example.com",
+  });
   run("npm", ["exec", "--", "playwright", "test", ...process.argv.slice(2)], env);
 } finally {
   if (started) run("pg_ctl", ["-D", dataDir, "-m", "fast", "-w", "stop"]);

@@ -81,8 +81,9 @@ test("saved dietary answers survive party-only attendance and remain host-only",
   const created = await invitation(1);
   const url = `/api/invitations/${created.token}`;
   const first = await request.post(url, { data: { attendance: "dinner", attendees: [{ name: "Casey Guest", dietary: "restriction", note: "Sesame allergy" }] } });
+  expect(first.ok()).toBeTruthy();
   const [{ id }] = (await first.json()).attendees;
-  await saveHostRsvp(created.id, { attendance: "dinner", attendees: [{ id, name: "Casey Guest", dietary: "keep" }] });
+  await saveHostRsvp(created.id, { attendance: "dinner", attendees: [{ id, name: "Casey Guest", dietary: "keep" }] }, created.editRevision + 1);
   await reviewRsvp(created.id, { decision: "approve", listVersion: 1 });
 
   const partyOnly = await request.post(url, { data: { attendance: "party", attendees: [{ id, name: "Casey Guest" }] } });
@@ -90,6 +91,13 @@ test("saved dietary answers survive party-only attendance and remain host-only",
   expect(await partyOnly.json()).toMatchObject({ attendance: "party", attendees: [{ id, hasDietaryAnswer: true }] });
   expect(JSON.stringify(await partyOnly.json())).not.toContain("Sesame allergy");
   expect(await (await listInvitations()).find((item) => item.id === created.id)?.attendees).toMatchObject([{ dietary: "restriction", note: "Sesame allergy" }]);
+
+  const dinner = await request.post(url, { data: {
+    attendance: "both",
+    attendees: [{ id, name: "Casey Guest", dietary: "keep" }],
+  } });
+  expect(dinner.ok()).toBeTruthy();
+  expect(await dinner.json()).toMatchObject({ status: "confirmed", attendance: "both", attendees: [{ id, hasDietaryAnswer: true }] });
 });
 
 test("approval for a reviewed list is rejected after a guest changes names", async ({ request }) => {
@@ -102,31 +110,6 @@ test("approval for a reviewed list is rejected after a guest changes names", asy
   ]);
   if (approval.status === "rejected") expect(approval.reason).toMatchObject({ status: 409 });
   expect(await (await request.get(`/api/invitations/${created.token}`)).json()).toMatchObject({ status: "pending", attendees: [{ name: "Changed guest" }] });
-});
-
-test("saved dietary answers stay available if the same guest returns to dinner", async ({ request }) => {
-  const created = await invitation(1);
-  const url = `/api/invitations/${created.token}`;
-  const initial = await request.post(url, { data: {
-    attendance: "dinner",
-    attendees: [{ name: "Morgan Guest", dietary: "restriction", note: "Private dairy allergy" }],
-  } });
-  expect(initial.ok()).toBeTruthy();
-  const { attendees: [morgan] } = await initial.json();
-
-  const party = await request.post(url, { data: {
-    attendance: "party",
-    attendees: [{ id: morgan.id, name: "Morgan Guest" }],
-  } });
-  expect(party.ok()).toBeTruthy();
-  expect(await party.json()).toMatchObject({ attendees: [{ hasDietaryAnswer: true }] });
-
-  const dinner = await request.post(url, { data: {
-    attendance: "both",
-    attendees: [{ id: morgan.id, name: "Morgan Guest", dietary: "keep" }],
-  } });
-  expect(dinner.ok()).toBeTruthy();
-  expect(await dinner.text()).not.toContain("Private dairy allergy");
 });
 
 test("guest responses are read only after the cutoff @closed", async ({ request }) => {

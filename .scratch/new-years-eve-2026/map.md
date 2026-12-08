@@ -32,6 +32,8 @@ The [implementation spec](spec.md) collects the agreed behavior and acceptance c
 - [Persist private invitations and RSVPs](issues/09-rsvp-persistence.md). Transactional invitations, guest responses, and host reviews, with verified link revocation and dietary privacy.
 - [Set up host and co-host sign-in](issues/10-host-sign-in.md). Separate username accounts, verified host sessions, and closed public enrollment.
 - [Build the invitation and guest RSVP flow](issues/11-guest-invitation.md). Implemented the approved layout and verified the guest form at phone and desktop widths.
+- [Build the host dashboard and catering summary](issues/12-host-dashboard.md). Private invitation management, named attendance groups, and the current confirmed dinner summary.
+- [Verify the guest and host flows against isolated Postgres](issues/13-release-and-verification.md). Verified the app, reviewed migrations, and documented the Vercel and Neon setup.
 
 ## Not yet specified
 

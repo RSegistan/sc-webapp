@@ -6,14 +6,13 @@
   background: #000;
   color: var(--host-ink);
   padding: 2rem max(1.25rem, calc((100vw - 76rem) / 2)) 5rem;
-  font-family: Arial, Helvetica, sans-serif;
 }
 
 .host-dashboard h1,
 .host-dashboard h2,
-.host-dashboard h3 { color: var(--host-wine); font-family: Georgia, serif; }
-.host-dashboard h1 { font-size: clamp(2rem, 5vw, 3.5rem); margin: .25rem 0; }
-.host-dashboard h2 { font-size: 1.7rem; margin: .25rem 0; }
+.host-dashboard h3 { color: var(--host-wine); font-family: var(--font-lovers-quarrel), Georgia, serif; font-weight: 400; line-height: 1.1; }
+.host-dashboard h1 { font-size: clamp(3rem, 6vw, 4.5rem); margin: .25rem 0; }
+.host-dashboard h2 { font-size: 2.3rem; margin: .25rem 0; }
 .host-dashboard p { margin: .35rem 0; }
 .dashboard-header,
 .section-heading,
@@ -35,9 +34,9 @@
 .dashboard-summary small { color: #aaa39a; }
 .catering-card { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; gap: .75rem; align-items: start; }
 .catering-card pre { grid-column: 1 / -1; overflow: auto; white-space: pre-wrap; border-top: 1px solid #e3d5bb24; padding-top: .8rem; color: var(--host-ink); font: inherit; font-size: .86rem; }
-.attendance-regions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
+.dashboard-summary > .attendance-regions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; border: 0; padding: 0; background: transparent; }
 .attendance-region { min-width: 0; border: 1px solid #e3d5bb2b; border-radius: .85rem; background: #0d0909; padding: 1rem; }
-.attendance-region h2 { font-size: 1.15rem; }
+.attendance-region h2 { font-size: 1.8rem; }
 .attendance-region ul { margin: .7rem 0 0; padding-left: 1.2rem; }
 .attendance-region li { margin: .3rem 0; }
 .attendance-region p { color: #aaa39a; }
@@ -50,10 +49,10 @@
 .host-dashboard select { width: 100%; border: 1px solid #e3d5bb44; border-radius: .45rem; background: #050505; color: var(--host-ink); font: inherit; padding: .7rem; }
 .host-dashboard select option { background: #050505; }
 .invitation-list { margin-top: 2.5rem; }
-.invitation-list h2 span { font: normal .9rem Arial, sans-serif; color: var(--host-muted); }
+.invitation-list h2 span { font: normal .9rem var(--font-luxurious-roman), serif; color: var(--host-muted); }
 .empty-state { padding: 2rem 0; color: #aaa39a; }
 .invitation-card { padding: 1.1rem 1.2rem; }
-.invitation-title h3 { margin: .15rem 0; font-size: 1.3rem; }
+.invitation-title h3 { margin: .15rem 0; font-size: 1.85rem; }
 .invitation-title p { color: #bcb4a7; }
 .card-actions,
 .review-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -86,7 +85,7 @@
   .catering-card { grid-column: 1 / -1; grid-template-columns: 1fr; }
   .catering-card button { justify-self: start; }
   .catering-card pre { grid-column: 1; }
-  .attendance-regions { grid-template-columns: 1fr; }
+  .dashboard-summary > .attendance-regions { grid-template-columns: 1fr; }
   .invitation-create form { grid-template-columns: 1fr 6rem; }
   .invitation-create form button { grid-column: 1 / -1; }
   .invitation-title { align-items: flex-start; flex-direction: column; }

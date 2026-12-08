@@ -67,8 +67,8 @@ function parseRsvp(input: unknown, seatAllowance: number, existing: Person[]): {
 
 const personColumns = { id: attendees.id, name: attendees.name, dietary: attendees.dietary, note: attendees.note };
 
-function invitationWithPeople() {
-  return getDb().select({ invitation: invitations, person: personColumns })
+function invitationWithPeople(db: Pick<Transaction, "select">) {
+  return db.select({ invitation: invitations, person: personColumns })
     .from(invitations)
     .leftJoin(rsvps, eq(rsvps.invitationId, invitations.id))
     .leftJoin(attendees, eq(attendees.rsvpId, rsvps.id));
@@ -89,8 +89,7 @@ export async function getGuestInvitation(currentToken: string): Promise<GuestInv
   return getDb().transaction(async (tx) => {
     const [locked] = await tx.select({ id: invitations.id }).from(invitations).where(eq(invitations.token, currentToken)).for("share");
     if (!locked) return null;
-    const rows = await tx.select({ invitation: invitations, person: personColumns }).from(invitations)
-      .leftJoin(rsvps, eq(rsvps.invitationId, invitations.id)).leftJoin(attendees, eq(attendees.rsvpId, rsvps.id))
+    const rows = await invitationWithPeople(tx)
       .where(eq(invitations.id, locked.id)).orderBy(attendees.position);
     return project(rows[0].invitation, rows.flatMap(({ person }) => person ? [person] : []));
   });
@@ -157,7 +156,7 @@ export async function createInvitation(input: { label: string; seatAllowance: nu
 }
 
 export async function listInvitations(): Promise<HostInvitation[]> {
-  const rows = await invitationWithPeople().orderBy(asc(invitations.createdAt), invitations.id, attendees.position);
+  const rows = await invitationWithPeople(getDb()).orderBy(asc(invitations.createdAt), invitations.id, attendees.position);
   const groups = new Map<string, HostInvitation>();
   for (const { invitation: { id, label, token, seatAllowance, status, attendance, listVersion, editRevision }, person } of rows) {
     let invitation = groups.get(id);
@@ -186,14 +185,17 @@ export async function reviewRsvp(id: string, input: { decision: "approve" | "rej
     if (row.status !== "pending" || row.listVersion !== input.listVersion) {
       throw new RsvpError("This RSVP changed after it was opened. Reload before reviewing it.", 409);
     }
-    await tx.update(invitations).set({ status: input.decision === "approve" ? "confirmed" : "not-approved" }).where(eq(invitations.id, row.id));
+    await tx.update(invitations).set({
+      status: input.decision === "approve" ? "confirmed" : "not-approved",
+      editRevision: row.editRevision + 1,
+    }).where(eq(invitations.id, row.id));
   });
 }
 
-export async function saveHostRsvp(id: string, rawInput: unknown, expectedRevision?: number) {
+export async function saveHostRsvp(id: string, rawInput: unknown, expectedRevision: number) {
   return getDb().transaction(async (tx) => {
     const row = await lockInvitation(tx, eq(invitations.id, id), "Invitation not found.");
-    if (expectedRevision !== undefined && row.editRevision !== expectedRevision) {
+    if (row.editRevision !== expectedRevision) {
       throw new RsvpError("This RSVP changed while you were editing it. The current response has been reloaded.", 409);
     }
     await saveRsvp(tx, row, rawInput);
