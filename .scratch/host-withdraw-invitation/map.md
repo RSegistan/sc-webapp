@@ -20,7 +20,8 @@
 
 ## Implementation
 
-- Integration branch: `host-withdraw-invitation-integration` at `5989e1a`.
+- Integration branch: `host-withdraw-invitation-integration` at `2a399da`.
 - [01: Withdraw and restore API](issues/01-withdraw-restore-api.md) is resolved on integration.
 - [02: Host dashboard withdraw UI](issues/02-host-dashboard-withdraw-ui.md) is resolved on integration.
-- Review findings addressed; integration HEAD is `5989e1a`.
+- Review findings addressed on the tip above (includes map commit after `5989e1a`).
+- Implementer worktrees and feature branches cleaned up. Not merged to `main`; no PR opened (tracker resolves via ticket Status).
