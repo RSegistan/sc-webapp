@@ -35,7 +35,7 @@ test("invalid submissions return safe errors without changing the saved response
 
   const over = await request.post(url, { data: { attendance: "dinner", attendees: [...people, { name: "Third Guest", dietary: "none" }] } });
   expect(over.status()).toBe(400);
-  expect(await over.json()).toEqual({ error: "This invitation allows up to 2 guests." });
+  expect(await over.json()).toEqual({ error: "This invitation allows up to 2 guests.", seatAllowance: 2 });
   const absent = await request.post(url, { data: { attendance: "dinner", attendees: [{ name: "One" }] } });
   expect(absent.status()).toBe(400);
   expect(await absent.json()).toEqual({ error: "Answer the dietary question for each dinner guest." });

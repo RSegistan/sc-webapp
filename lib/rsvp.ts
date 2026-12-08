@@ -6,7 +6,7 @@ import { guestCanEdit, guestEventDetails } from "./event";
 import type { Attendance, GuestInvitation, HostInvitation, RsvpStatus, SetSeatAllowanceAction, TicketPurchase } from "./rsvp-contract";
 
 export class RsvpError extends Error {
-  constructor(message: string, readonly status = 400) {
+  constructor(message: string, readonly status = 400, readonly seatAllowance?: number) {
     super(message);
     this.name = "RsvpError";
   }
@@ -36,7 +36,7 @@ function parseRsvp(input: unknown, seatAllowance: number, existing: Person[]): {
   }
   if (!submitted.length) throw new RsvpError("Add at least one guest or decline the invitation.");
   if (submitted.length > seatAllowance) {
-    throw new RsvpError(`This invitation allows up to ${seatAllowance} guest${seatAllowance === 1 ? "" : "s"}.`);
+    throw new RsvpError(`This invitation allows up to ${seatAllowance} guest${seatAllowance === 1 ? "" : "s"}.`, 400, seatAllowance);
   }
 
   let ticketPurchase: TicketPurchase | null = null;

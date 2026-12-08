@@ -238,3 +238,23 @@ test("an agent can find and change the allowance controls by their names", async
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect(card).toContainText("3 seats");
 });
+
+test("guest submission over a reduced allowance returns the current limit and leaves the stored RSVP unchanged", async ({ request }) => {
+  await signInRequest(request);
+  const created = await createInvitation({ label: "Reduced while open", seatAllowance: 4 });
+  await saveHostRsvp(created.id, { attendance: "dinner", attendees: [{ name: "Alex", dietary: "none" }] }, 0);
+  expect((await update(request, await current(request, created.id), 2)).status()).toBe(200);
+  const before = await current(request, created.id);
+  const names = ["Alex", "Sam", "Chris"];
+  const rejected = await request.post(`/api/invitations/${created.token}`, {
+    data: { attendance: "dinner", attendees: names.map(name => ({ name, dietary: "none" })) },
+  });
+  expect(rejected.status()).toBe(400);
+  expect(await rejected.json()).toEqual({ error: "This invitation allows up to 2 guests.", seatAllowance: 2 });
+  expect(await current(request, created.id)).toEqual(before);
+  const corrected = await request.post(`/api/invitations/${created.token}`, {
+    data: { attendance: "dinner", attendees: names.slice(0, 2).map(name => ({ name, dietary: "none" })) },
+  });
+  expect(corrected.status()).toBe(200);
+  expect(await corrected.json()).toMatchObject({ seatAllowance: 2, attendees: [{ name: "Alex" }, { name: "Sam" }] });
+});

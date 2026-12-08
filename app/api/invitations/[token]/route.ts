@@ -33,7 +33,7 @@ export async function POST(request: Request, { params }: Context) {
       if (invitation === null) return privateJson({ error: "Invitation not found." }, 404);
       return privateJson({ error: error.message, invitation }, 403);
     }
-    if (error instanceof RsvpError) return privateJson({ error: error.message }, error.status);
+    if (error instanceof RsvpError) return privateJson({ error: error.message, seatAllowance: error.seatAllowance }, error.status);
     return privateJson({ error: "Unable to save this RSVP." }, 500);
   }
 }
