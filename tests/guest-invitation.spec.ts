@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { getE2eEnv } from "../lib/env";
-import { createInvitation, reviewRsvp, saveHostRsvp } from "../lib/rsvp";
+import { createInvitation, reviewRsvp, saveHostRsvp, setSeatAllowance } from "../lib/rsvp";
 
 async function invitation(seatAllowance = 2) {
   return createInvitation({ label: "Guest experience", seatAllowance });
@@ -136,4 +136,29 @@ test("guests see the after-party venue and must choose who buys tickets", async 
   await page.getByRole("button", { name: "Save RSVP" }).click();
   await expect(page.getByText("Your group will buy its own after-party tickets.")).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("guest sees a reduced allowance on submit and keeps entered names to correct the list", async ({ page, request }) => {
+  const created = await invitation(4);
+  await page.goto(`/i/${created.token}`);
+  await expect(page.getByText("This invitation covers 4 guests.")).toBeVisible();
+  await page.getByRole("radio", { name: "After-party only" }).check();
+  await page.getByRole("radio", { name: "We’ll buy our own tickets" }).check();
+  const names = ["Alex Rivera", "Sam Lee", "Chris Park"];
+  for (const [index, name] of names.entries()) {
+    if (index) await page.getByRole("button", { name: "Add a guest" }).click();
+    await page.getByLabel(`Guest ${index + 1} full name`).fill(name);
+  }
+  await setSeatAllowance({ action: "set-seat-allowance", id: created.id, seatAllowance: 2, editRevision: 0 });
+
+  await page.getByRole("button", { name: "Send RSVP" }).click();
+  await expect(page.getByText("This invitation allows up to 2 guests.")).toBeVisible();
+  await expect(page.getByText("This invitation covers 2 guests.")).toBeVisible();
+  for (const [index, name] of names.entries()) await expect(page.getByLabel(`Guest ${index + 1} full name`)).toHaveValue(name);
+  expect(await (await request.get(`/api/invitations/${created.token}`)).json()).toMatchObject({ seatAllowance: 2, status: "unanswered", attendees: [] });
+
+  await page.getByRole("button", { name: "Remove this guest" }).nth(2).click();
+  await page.getByRole("button", { name: "Send RSVP" }).click();
+  await expect(page.getByText("Pending approval")).toBeVisible();
+  await expect(page.getByText("Alex Rivera, Sam Lee")).toBeVisible();
 });

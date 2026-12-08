@@ -125,6 +125,9 @@ export function GuestRsvp({
           showResponse(body.invitation);
           return;
         }
+        // The host may have lowered the allowance while this page was open; keep the rows for correction.
+        if (typeof body?.seatAllowance === "number")
+          setInvitation((current) => ({ ...current, seatAllowance: body.seatAllowance }));
         setError(
           typeof body?.error === "string"
             ? body.error
