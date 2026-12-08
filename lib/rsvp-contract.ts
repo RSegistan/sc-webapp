@@ -1,0 +1,40 @@
+export type Attending = "dinner" | "party" | "both";
+export type Attendance = Attending | "decline";
+export type RsvpStatus = "unanswered" | "pending" | "confirmed" | "declined" | "not-approved";
+
+export type AttendeeInput = {
+  id?: string;
+  name: string;
+  dietary?: "keep" | "none" | "restriction";
+  note?: string;
+};
+
+export type RsvpInput = {
+  attendance: Attendance;
+  attendees: AttendeeInput[];
+};
+
+export type GuestInvitation = {
+  seatAllowance: number;
+  status: RsvpStatus;
+  attendance: Attendance | null;
+  attendees: { id: string; name: string; hasDietaryAnswer: boolean }[];
+  canEdit: boolean;
+  event: { venue: string; directionsUrl: string };
+};
+
+export type HostInvitation = {
+  id: string;
+  label: string;
+  token: string;
+  seatAllowance: number;
+  status: RsvpStatus;
+  attendance: Attendance | null;
+  listVersion: number;
+  attendees: {
+    id: string;
+    name: string;
+    dietary: "none" | "restriction" | null;
+    note: string | null;
+  }[];
+};
