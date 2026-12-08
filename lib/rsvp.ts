@@ -154,10 +154,12 @@ export async function saveGuestRsvp(currentToken: string, rawInput: unknown): Pr
   });
 }
 
+const validSeatAllowance = (value: number) => Number.isInteger(value) && value >= 1 && value <= 2_147_483_647;
+
 export async function createInvitation(input: { label: string; seatAllowance: number }): Promise<HostInvitation> {
   const label = typeof input.label === "string" ? input.label.trim() : "";
   const { seatAllowance } = input;
-  if (!label || label.length > 120 || !Number.isInteger(seatAllowance) || seatAllowance < 1 || seatAllowance > 2_147_483_647) {
+  if (!label || label.length > 120 || !validSeatAllowance(seatAllowance)) {
     throw new RsvpError("Enter an invitation label and a whole number of seats greater than zero.");
   }
   const [row] = await getDb().insert(invitations).values({ label, token: newToken(), seatAllowance }).returning();
@@ -212,7 +214,7 @@ export async function saveHostRsvp(id: string, rawInput: unknown, expectedRevisi
 }
 
 export async function setSeatAllowance(input: SetSeatAllowanceAction) {
-  if (!Number.isInteger(input.seatAllowance) || input.seatAllowance < 1 || input.seatAllowance > 2_147_483_647) {
+  if (!validSeatAllowance(input.seatAllowance)) {
     throw new RsvpError("Enter a whole number of seats from 1 to 2,147,483,647.");
   }
   return getDb().transaction(async (tx) => {

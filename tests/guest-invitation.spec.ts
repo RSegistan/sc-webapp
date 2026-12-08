@@ -152,7 +152,7 @@ test("guest sees a reduced allowance on submit and keeps entered names to correc
   await setSeatAllowance({ action: "set-seat-allowance", id: created.id, seatAllowance: 2, editRevision: 0 });
 
   await page.getByRole("button", { name: "Send RSVP" }).click();
-  await expect(page.getByText("This invitation now allows up to 2 guests. Remove guests from your list to continue.")).toBeVisible();
+  await expect(page.getByText("This invitation now allows up to 2 guests. Adjust your guest list to continue.")).toBeVisible();
   await expect(page.getByText("This invitation covers 2 guests.")).toBeVisible();
   for (const [index, name] of names.entries()) await expect(page.getByLabel(`Guest ${index + 1} full name`)).toHaveValue(name);
   expect(await (await request.get(`/api/invitations/${created.token}`)).json()).toMatchObject({ seatAllowance: 2, status: "unanswered", attendees: [] });

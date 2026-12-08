@@ -1,9 +1,14 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { getDb } from "../lib/db";
+import { rateLimit } from "../lib/db/auth-schema";
 import { getE2eEnv } from "../lib/env";
 import { createInvitation, reviewRsvp, saveHostRsvp } from "../lib/rsvp";
 import type { HostInvitation } from "../lib/rsvp-contract";
 
 const env = getE2eEnv();
+
+// This file signs in more than the 10-per-minute sign-in limit allows; reset it so production keeps the limit.
+test.beforeEach(async () => { await getDb().delete(rateLimit); });
 
 async function signInRequest(request: APIRequestContext, cohost = false) {
   const response = await request.post("/api/auth/sign-in/username", {

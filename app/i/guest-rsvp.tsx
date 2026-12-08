@@ -46,9 +46,8 @@ const statusCopy: Record<
   },
 };
 
-// Rows can only outnumber the allowance after a host lowers it while the form is open.
 function overAllowance(seatAllowance: number) {
-  return `This invitation now allows up to ${seatAllowance} ${seatAllowance === 1 ? "guest" : "guests"}. Remove guests from your list to continue.`;
+  return `This invitation now allows up to ${seatAllowance} ${seatAllowance === 1 ? "guest" : "guests"}. Adjust your guest list to continue.`;
 }
 
 function draftRow(key: string): GuestRow {
@@ -130,7 +129,6 @@ export function GuestRsvp({
           showResponse(body.invitation);
           return;
         }
-        // The host may have lowered the allowance while this page was open; keep the rows for correction.
         if (typeof body?.seatAllowance === "number") {
           setInvitation((current) => ({ ...current, seatAllowance: body.seatAllowance }));
           setError(overAllowance(body.seatAllowance));
