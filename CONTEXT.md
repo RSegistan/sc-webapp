@@ -4,8 +4,16 @@ Guests use invitations to view event details and tell the host which part of the
 
 ## Language
 
+**Host**  
+Someone who can manage invitations and review RSVPs for the event.
+_Avoid_: Admin
+
 **Invitation**  
 Access to the event details and RSVP for a specific person or group. Anyone who has its private link can use the same invitation and seat allowance.
+
+**Withdrawn invitation**  
+An invitation the host has retired from the event. Its private link no longer works, and it does not count toward attendance or the catering summary. The host can restore it; the same private link works again, and its prior RSVP state returns to live counts.
+_Avoid_: Deleted invitation, soft-deleted invitation, revoked invitation
 
 **Seat allowance**  
 The total number of people an invitation covers, including the invited person. This is the number guests see on their invitation.
