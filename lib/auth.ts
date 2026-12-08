@@ -14,28 +14,30 @@ function createAuth() {
     secret: process.env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(getDb(), { provider: "pg", schema: authSchema }),
     emailAndPassword: { enabled: true, disableSignUp: true },
-    disabledPaths: ["/is-username-available"],
+    disabledPaths: ["/is-username-available", "/sign-in/email"],
     plugins: [username({
       immutableUsername: true,
       usernameValidator: (value) => /^[a-zA-Z0-9_.-]+$/.test(value),
     })],
     session: { cookieCache: { enabled: false } },
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+      customRules: { "/sign-in/username": { window: 60, max: 10 } },
+    },
+    advanced: process.env.VERCEL === "1"
+      ? { ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for"] } }
+      : undefined,
   });
 }
 
 let authInstance: ReturnType<typeof createAuth> | undefined;
-export const auth = new Proxy({} as ReturnType<typeof createAuth>, {
-  get(_target, property, receiver) {
-    authInstance ??= createAuth();
-    return Reflect.get(authInstance, property, receiver);
-  },
-  has(_target, property) {
-    authInstance ??= createAuth();
-    return Reflect.has(authInstance, property);
-  },
-});
+export function getAuth() {
+  authInstance ??= createAuth();
+  return authInstance;
+}
 
 export async function getHostSession(requestHeaders: Headers) {
-  const result = await auth.api.getSession({ headers: requestHeaders });
-  return result ?? null;
+  const result = await getAuth().api.getSession({ headers: requestHeaders });
+  return result?.user.username ? result : null;
 }
