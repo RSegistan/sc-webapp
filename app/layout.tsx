@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${loversQuarrel.variable} ${luxuriousRoman.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${loversQuarrel.variable} ${luxuriousRoman.variable}`}>
       <body>{children}</body>
     </html>
   );

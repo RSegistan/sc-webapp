@@ -25,15 +25,20 @@ test("public invitation hides private dietary notes and accepts a valid RSVP", a
 });
 
 test("invalid submissions return safe errors without changing the saved response", async ({ request }) => {
-  const created = await invitation(1);
+  const created = await invitation(2);
   const url = `/api/invitations/${created.token}`;
-  const over = await request.post(url, { data: { attendance: "dinner", attendees: [{ name: "One", dietary: "none" }, { name: "Two", dietary: "none" }] } });
+  const people = [{ name: "Alex Guest", dietary: "none" }, { name: "Jamie Guest", dietary: "none" }];
+  const saved = await request.post(url, { data: { attendance: "dinner", attendees: people } });
+  expect(saved.ok()).toBeTruthy();
+  const savedResponse = await saved.json();
+
+  const over = await request.post(url, { data: { attendance: "dinner", attendees: [...people, { name: "Third Guest", dietary: "none" }] } });
   expect(over.status()).toBe(400);
-  expect(await over.json()).toEqual({ error: "This invitation allows up to 1 guest." });
+  expect(await over.json()).toEqual({ error: "This invitation allows up to 2 guests." });
   const absent = await request.post(url, { data: { attendance: "dinner", attendees: [{ name: "One" }] } });
   expect(absent.status()).toBe(400);
   expect(await absent.json()).toEqual({ error: "Answer the dietary question for each dinner guest." });
-  expect(await (await request.get(url)).json()).toMatchObject({ status: "unanswered", attendees: [] });
+  expect(await (await request.get(url)).json()).toEqual(savedResponse);
   const malformed = await request.post(url, { data: "{", headers: { "content-type": "application/json" } });
   expect(malformed.status()).toBe(400);
   expect(await malformed.json()).toEqual({ error: "Enter a valid RSVP." });
@@ -99,6 +104,31 @@ test("approval for a reviewed list is rejected after a guest changes names", asy
   expect(await (await request.get(`/api/invitations/${created.token}`)).json()).toMatchObject({ status: "pending", attendees: [{ name: "Changed guest" }] });
 });
 
+test("saved dietary answers stay available if the same guest returns to dinner", async ({ request }) => {
+  const created = await invitation(1);
+  const url = `/api/invitations/${created.token}`;
+  const initial = await request.post(url, { data: {
+    attendance: "dinner",
+    attendees: [{ name: "Morgan Guest", dietary: "restriction", note: "Private dairy allergy" }],
+  } });
+  expect(initial.ok()).toBeTruthy();
+  const { attendees: [morgan] } = await initial.json();
+
+  const party = await request.post(url, { data: {
+    attendance: "party",
+    attendees: [{ id: morgan.id, name: "Morgan Guest" }],
+  } });
+  expect(party.ok()).toBeTruthy();
+  expect(await party.json()).toMatchObject({ attendees: [{ hasDietaryAnswer: true }] });
+
+  const dinner = await request.post(url, { data: {
+    attendance: "both",
+    attendees: [{ id: morgan.id, name: "Morgan Guest", dietary: "keep" }],
+  } });
+  expect(dinner.ok()).toBeTruthy();
+  expect(await dinner.text()).not.toContain("Private dairy allergy");
+});
+
 test("guest responses are read only after the cutoff @closed", async ({ request }) => {
   test.skip(process.env.E2E_CLOSED !== "1", "Run in the cutoff test environment.");
   const created = await invitation();
@@ -108,5 +138,8 @@ test("guest responses are read only after the cutoff @closed", async ({ request 
   expect(await read.json()).toMatchObject({ canEdit: false });
   const write = await request.post(url, { data: { attendance: "party", attendees: [{ name: "Late guest" }] } });
   expect(write.status()).toBe(403);
-  expect(await write.json()).toEqual({ error: "The RSVP deadline has passed." });
+  expect(await write.json()).toMatchObject({
+    error: "The RSVP deadline has passed.",
+    invitation: { status: "unanswered", canEdit: false, attendees: [] },
+  });
 });

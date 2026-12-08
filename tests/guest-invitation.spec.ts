@@ -81,6 +81,27 @@ test("invalid links show no event details", async ({ page }) => {
   await expect(page.getByText("P.H. Chaquira Plaza", { exact: false })).toHaveCount(0);
 });
 
+test("a guest who reaches the cutoff while editing sees the latest saved RSVP", async ({ page, request }) => {
+  const created = await invitation(1);
+  const url = `/api/invitations/${created.token}`;
+  const saved = await request.post(url, { data: { attendance: "party", attendees: [{ name: "Avery Guest" }] } });
+  expect(saved.ok()).toBeTruthy();
+  await page.goto(`/i/${created.token}`);
+  await page.getByRole("button", { name: "Edit RSVP" }).click();
+
+  await reviewRsvp(created.id, { decision: "approve", listVersion: 1 });
+  const latest = await (await request.get(url)).json();
+  await page.route(`**${url}`, (route) => route.fulfill({ status: 403, json: {
+    error: "The RSVP deadline has passed.",
+    invitation: { ...latest, canEdit: false },
+  } }), { times: 1 });
+  await page.getByRole("button", { name: "Save RSVP" }).click();
+
+  await expect(page.getByText("RSVPs closed")).toBeVisible();
+  await expect(page.getByText("Confirmed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit RSVP" })).toHaveCount(0);
+});
+
 test("closed invitations show the saved response without edit controls @closed", async ({ page }) => {
   test.skip(process.env.E2E_CLOSED !== "1", "Run in the cutoff test environment.");
   const created = await invitation();

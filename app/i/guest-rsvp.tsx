@@ -79,14 +79,12 @@ export function GuestRsvp({ invitation: initialInvitation, token }: { invitation
         body: JSON.stringify(input),
         cache: "no-store",
       });
-      if (response.status === 403) {
-        setInvitation((current) => ({ ...current, canEdit: false }));
-        setConfirmCancel(false);
-        heading.current?.focus();
-        return;
-      }
       if (!response.ok) {
         const body = await response.json().catch(() => null);
+        if (response.status === 403 && body?.invitation) {
+          showResponse(body.invitation);
+          return;
+        }
         setError(typeof body?.error === "string" ? body.error : "Unable to save your RSVP. Try again.");
         return;
       }

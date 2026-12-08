@@ -19,8 +19,8 @@ export async function GET(_request: Request, { params }: Context) {
 }
 
 export async function POST(request: Request, { params }: Context) {
+  const currentToken = (await params).token;
   try {
-    const currentToken = (await params).token;
     const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
     if (contentType !== "application/json") return privateJson({ error: "Enter a valid RSVP." }, 415);
     let input: unknown;
@@ -28,6 +28,11 @@ export async function POST(request: Request, { params }: Context) {
     catch { return privateJson({ error: "Enter a valid RSVP." }, 400); }
     return privateJson(await saveGuestRsvp(currentToken, input));
   } catch (error) {
+    if (error instanceof RsvpError && error.status === 403) {
+      const invitation = await getGuestInvitation(currentToken).catch(() => undefined);
+      if (invitation === null) return privateJson({ error: "Invitation not found." }, 404);
+      return privateJson({ error: error.message, invitation }, 403);
+    }
     if (error instanceof RsvpError) return privateJson({ error: error.message }, error.status);
     return privateJson({ error: "Unable to save this RSVP." }, 500);
   }
