@@ -32,9 +32,9 @@ test("guest can recover from invalid input, submit dinner, and edit attendance w
   await page.getByRole("button", { name: "Edit RSVP" }).click();
   await expect(page.getByLabel("Dietary details")).toHaveCount(0);
   await expect(page.getByLabel("Food allergies or dietary restrictions")).toHaveValue("keep");
-  await page.getByRole("radio", { name: "After-party only" }).check();
+  await page.getByRole("radio", { name: "Dinner and after-party" }).check();
   await page.getByRole("button", { name: "Save RSVP" }).click();
-  await expect(page.getByText("After-party only", { exact: true })).toBeVisible();
+  await expect(page.getByText("Dinner and after-party", { exact: true })).toBeVisible();
   await expect(page.getByText("Private peanut allergy")).toHaveCount(0);
 
   const saved = await request.get(`/api/invitations/${created.token}`).then((item) => item.json());
@@ -42,7 +42,7 @@ test("guest can recover from invalid input, submit dinner, and edit attendance w
   await page.reload();
   await expect(page.getByText("Confirmed")).toBeVisible();
   await page.getByRole("button", { name: "Edit RSVP" }).click();
-  await page.getByRole("radio", { name: "Dinner and after-party" }).check();
+  await page.getByRole("radio", { name: "Dinner only" }).check();
   await page.getByRole("button", { name: "Save RSVP" }).click();
   await expect(page.getByText("Confirmed")).toBeVisible();
   expect(saved.attendees[0].hasDietaryAnswer).toBe(true);
