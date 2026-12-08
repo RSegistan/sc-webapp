@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { getE2eEnv } from "../lib/env";
 import { createInvitation, reviewRsvp, saveHostRsvp } from "../lib/rsvp";
 
-async function signIn(page: import("@playwright/test").Page, username = process.env.HOST_USERNAME!, password = process.env.HOST_PASSWORD!) {
+const { HOST_USERNAME, HOST_PASSWORD, E2E_CLOSED, E2E_COHOST_USERNAME, E2E_COHOST_PASSWORD } = getE2eEnv();
+
+async function signIn(page: import("@playwright/test").Page, username = HOST_USERNAME, password = HOST_PASSWORD) {
   await page.goto("/host/sign-in");
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password").fill(password);
@@ -63,9 +66,11 @@ test("host creates and rotates invitations, reviews current guests, and copies t
 
   await card.getByText("Edit or cancel RSVP").click();
   await card.getByRole("combobox", { name: "Attendance" }).selectOption("both");
+  await card.getByRole("combobox", { name: "After-party tickets" }).selectOption("host");
   await card.getByRole("button", { name: "Save host changes" }).click();
   const afterAttendanceEdit = (await (await page.request.get("/host/api")).json()).find((item: { label: string }) => item.label === "Rivera family");
-  expect(afterAttendanceEdit).toMatchObject({ attendance: "both", status: "confirmed" });
+  expect(afterAttendanceEdit).toMatchObject({ attendance: "both", status: "confirmed", ticketPurchase: "host" });
+  await expect(card).toContainText("Host to buy for 2 guests");
   await expect(summaryCounts.nth(0)).toHaveText(String(baselineDinner + 2));
   await expect(summaryCounts.nth(1)).toHaveText(String(baselineParty + 2));
   await expect(summaryCounts.nth(2)).toHaveText(String(baselineBoth + 2));
@@ -77,11 +82,11 @@ test("host creates and rotates invitations, reviews current guests, and copies t
   await page.getByRole("button", { name: "Create invitation" }).click();
   const partyCard = page.locator("article.invitation-card").filter({ hasText: "Party group" });
   const partyToken = (await partyCard.locator(".invitation-url").textContent())!.split("/i/")[1];
-  await page.request.post(`/api/invitations/${partyToken}`, { data: { attendance: "party", attendees: [{ name: "Sam Rivera" }] } });
+  await page.request.post(`/api/invitations/${partyToken}`, { data: { attendance: "party", ticketPurchase: "guest", attendees: [{ name: "Sam Rivera" }] } });
   await page.reload();
   await partyCard.getByRole("button", { name: "Mark not approved" }).click();
   await expect(partyCard).toContainText("Not approved");
-  await page.request.post(`/api/invitations/${partyToken}`, { data: { attendance: "party", attendees: [{ name: "Sam Rivera" }] } });
+  await page.request.post(`/api/invitations/${partyToken}`, { data: { attendance: "party", ticketPurchase: "guest", attendees: [{ name: "Sam Rivera" }] } });
   await page.reload();
   await partyCard.getByRole("button", { name: "Approve reviewed list" }).click();
   await expect(summaryCounts.nth(0)).toHaveText(String(baselineDinner + 2));
@@ -125,11 +130,11 @@ test("the catering copy includes changes made after the host opens the dashboard
 });
 
 test("co-host can make a late attendance edit to an existing approved RSVP after guest changes close @closed", async ({ page }) => {
-  test.skip(process.env.E2E_CLOSED !== "1", "Run in the cutoff test environment.");
+  test.skip(E2E_CLOSED !== "1", "Run in the cutoff test environment.");
   const invitation = await createInvitation({ label: "Approved late edit", seatAllowance: 1 });
   await saveHostRsvp(invitation.id, { attendance: "dinner", attendees: [{ name: "Approved guest", dietary: "none" }] }, invitation.editRevision);
   await reviewRsvp(invitation.id, { decision: "approve", listVersion: 1 });
-  await signIn(page, process.env.E2E_COHOST_USERNAME!, process.env.E2E_COHOST_PASSWORD!);
+  await signIn(page, E2E_COHOST_USERNAME, E2E_COHOST_PASSWORD);
   const card = page.locator("article.invitation-card").filter({ hasText: "Approved late edit" });
   await expect(card).toContainText("Confirmed");
   await card.getByText("Edit or cancel RSVP").click();

@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { getHostSession } from "@/lib/auth";
+import { getAuthEnv } from "@/lib/env";
 import {
   createInvitation,
   listInvitations,
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
   if (origin) {
     let allowedOrigin: string;
     try {
-      allowedOrigin = new URL(process.env.BETTER_AUTH_URL ?? "").origin;
+      allowedOrigin = new URL(getAuthEnv().BETTER_AUTH_URL).origin;
     } catch {
       return NextResponse.json(
         { error: "Request origin is not allowed." },

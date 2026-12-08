@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { getE2eEnv } from "../lib/env";
 import { createInvitation, reviewRsvp, saveHostRsvp } from "../lib/rsvp";
 
 async function invitation(seatAllowance = 2) {
@@ -35,6 +36,7 @@ test("guest can recover from invalid input, submit dinner, and edit attendance w
   await expect(page.getByLabel("Dietary details")).toHaveCount(0);
   await expect(page.getByLabel("Food allergies or dietary restrictions")).toHaveValue("keep");
   await page.getByRole("radio", { name: "Dinner and after-party" }).check();
+  await page.getByRole("radio", { name: "We’ll buy our own tickets" }).check();
   await page.getByRole("button", { name: "Save RSVP" }).click();
   await expect(page.getByText("Dinner and after-party", { exact: true })).toBeVisible();
   await expect(page.getByText("Private peanut allergy")).toHaveCount(0);
@@ -55,6 +57,7 @@ test("guest can submit a party-only response, add a guest, and cancel the whole 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/i/${created.token}`);
   await page.getByRole("radio", { name: "After-party only" }).check();
+  await page.getByRole("radio", { name: "Please buy tickets for us" }).check();
   await page.getByLabel("Guest 1 full name").fill("Alex Rivera");
   await page.getByRole("button", { name: "Add a guest" }).click();
   await page.getByLabel("Guest 2 full name").fill("Jamie Chen");
@@ -84,7 +87,7 @@ test("invalid links show no event details", async ({ page }) => {
 test("a guest who reaches the cutoff while editing sees the latest saved RSVP", async ({ page, request }) => {
   const created = await invitation(1);
   const url = `/api/invitations/${created.token}`;
-  const saved = await request.post(url, { data: { attendance: "party", attendees: [{ name: "Avery Guest" }] } });
+  const saved = await request.post(url, { data: { attendance: "party", ticketPurchase: "guest", attendees: [{ name: "Avery Guest" }] } });
   expect(saved.ok()).toBeTruthy();
   await page.goto(`/i/${created.token}`);
   await page.getByRole("button", { name: "Edit RSVP" }).click();
@@ -103,11 +106,34 @@ test("a guest who reaches the cutoff while editing sees the latest saved RSVP", 
 });
 
 test("closed invitations show the saved response without edit controls @closed", async ({ page }) => {
-  test.skip(process.env.E2E_CLOSED !== "1", "Run in the cutoff test environment.");
+  test.skip(getE2eEnv().E2E_CLOSED !== "1", "Run in the cutoff test environment.");
   const created = await invitation();
   await saveHostRsvp(created.id, { attendance: "dinner", attendees: [{ name: "Casey Guest", dietary: "none" }] }, created.editRevision);
   await page.goto(`/i/${created.token}`);
   await expect(page.getByText("RSVPs closed")).toBeVisible();
   await expect(page.getByText("Casey Guest")).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit RSVP" })).toHaveCount(0);
+});
+
+test("guests see the after-party venue and must choose who buys tickets", async ({ page }) => {
+  const created = await invitation();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/i/${created.token}`);
+  await expect(page.getByText("Midnight Count Down at W Panama")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open after-party map" })).toHaveAttribute("href", "https://share.google/XT5p0sjfLQgLjDFpR");
+  await page.getByRole("radio", { name: "After-party only" }).check();
+  await page.getByLabel("Guest 1 full name").fill("Taylor Guest");
+  await page.getByRole("button", { name: "Send RSVP" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Choose who will buy the after-party tickets for your group.");
+  await page.getByRole("radio", { name: "Please buy tickets for us" }).check();
+  await page.getByRole("button", { name: "Send RSVP" }).click();
+  await expect(page.getByText("You asked the host to buy after-party tickets for your group.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("You asked the host to buy after-party tickets for your group.")).toBeVisible();
+  await page.getByRole("button", { name: "Edit RSVP" }).click();
+  await expect(page.getByRole("radio", { name: "Please buy tickets for us" })).toBeChecked();
+  await page.getByRole("radio", { name: "We’ll buy our own tickets" }).check();
+  await page.getByRole("button", { name: "Save RSVP" }).click();
+  await expect(page.getByText("Your group will buy its own after-party tickets.")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

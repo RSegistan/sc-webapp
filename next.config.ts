@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
+import { networkInterfaces } from "node:os";
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: Object.values(networkInterfaces())
+    .flatMap((addresses) => addresses ?? [])
+    .filter((address) => !address.internal && address.family === "IPv4")
+    .map((address) => address.address),
   agentRules: false,
   experimental: { agentUpgrade: false },
   turbopack: {

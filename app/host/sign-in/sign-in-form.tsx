@@ -36,7 +36,7 @@ export function SignInForm() {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5">
+    <form method="post" onSubmit={submit} className="space-y-5">
       <label className="block space-y-2 text-sm">
         <span>Username</span>
         <input name="username" autoComplete="username" required className="w-full rounded-lg border border-[#E3D5BB]/30 bg-black px-4 py-3 text-base outline-none focus:border-[#8A0A23]" />

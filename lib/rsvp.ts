@@ -3,7 +3,7 @@ import { asc, eq, type SQL } from "drizzle-orm";
 import { getDb } from "./db";
 import { attendees, invitations, rsvps } from "./db/rsvp-schema";
 import { guestCanEdit, guestEventDetails } from "./event";
-import type { Attendance, GuestInvitation, HostInvitation, RsvpStatus } from "./rsvp-contract";
+import type { Attendance, GuestInvitation, HostInvitation, RsvpStatus, TicketPurchase } from "./rsvp-contract";
 
 export class RsvpError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -24,19 +24,27 @@ function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" ? value as Record<string, unknown> : {};
 }
 
-function parseRsvp(input: unknown, seatAllowance: number, existing: Person[]): { attendance: Attendance; people: Person[] } {
-  const { attendance, attendees: submitted } = record(input);
+function parseRsvp(input: unknown, seatAllowance: number, existing: Person[]): { attendance: Attendance; people: Person[]; ticketPurchase: TicketPurchase | null } {
+  const { attendance, attendees: submitted, ticketPurchase: submittedPurchase } = record(input);
   if (attendance !== "dinner" && attendance !== "party" && attendance !== "both" && attendance !== "decline") {
     throw new RsvpError("Enter a valid RSVP.");
   }
   if (!Array.isArray(submitted)) throw new RsvpError("Enter a valid RSVP.");
   if (attendance === "decline") {
     if (submitted.length) throw new RsvpError("A declined invitation cannot include guests.");
-    return { attendance, people: [] };
+    return { attendance, people: [], ticketPurchase: null };
   }
   if (!submitted.length) throw new RsvpError("Add at least one guest or decline the invitation.");
   if (submitted.length > seatAllowance) {
     throw new RsvpError(`This invitation allows up to ${seatAllowance} guest${seatAllowance === 1 ? "" : "s"}.`);
+  }
+
+  let ticketPurchase: TicketPurchase | null = null;
+  if (attendance === "party" || attendance === "both") {
+    if (submittedPurchase !== "guest" && submittedPurchase !== "host") {
+      throw new RsvpError("Choose who will buy the after-party tickets for your group.");
+    }
+    ticketPurchase = submittedPurchase;
   }
 
   const previous = new Map(existing.map((person) => [person.id, person]));
@@ -62,7 +70,7 @@ function parseRsvp(input: unknown, seatAllowance: number, existing: Person[]): {
     if (restriction.length > 2000) throw new RsvpError("Dietary notes must be 2,000 characters or fewer.");
     return { id: attendeeId, name, dietary, note: restriction };
   });
-  return { attendance, people };
+  return { attendance, people, ticketPurchase };
 }
 
 const personColumns = { id: attendees.id, name: attendees.name, dietary: attendees.dietary, note: attendees.note };
@@ -79,6 +87,7 @@ function project(row: InvitationRow, people: Person[]): GuestInvitation {
     seatAllowance: row.seatAllowance,
     status: row.status,
     attendance: row.attendance,
+    ticketPurchase: row.ticketPurchase,
     attendees: people.map(({ id, name, dietary }) => ({ id, name, hasDietaryAnswer: dietary !== null })),
     canEdit: guestCanEdit(),
     event: guestEventDetails(),
@@ -118,7 +127,7 @@ async function saveRsvp(tx: Transaction, row: InvitationRow, rawInput: unknown) 
   const oldPeople = currentRsvp
     ? await tx.select(personColumns).from(attendees).where(eq(attendees.rsvpId, currentRsvp.id)).orderBy(attendees.position)
     : [];
-  const { attendance, people } = parseRsvp(rawInput, row.seatAllowance, oldPeople);
+  const { attendance, people, ticketPurchase } = parseRsvp(rawInput, row.seatAllowance, oldPeople);
   const listChanged = !sameList(oldPeople, people);
   const status = savedStatus(row, attendance, listChanged);
   const rsvpId = currentRsvp?.id ?? randomUUID();
@@ -131,7 +140,7 @@ async function saveRsvp(tx: Transaction, row: InvitationRow, rawInput: unknown) 
 
   const reopened = row.status === "not-approved" && status === "pending";
   const listVersion = listChanged || reopened ? row.listVersion + 1 : row.listVersion;
-  const changes = { status, attendance, listVersion, editRevision: row.editRevision + 1 };
+  const changes = { status, attendance, ticketPurchase, listVersion, editRevision: row.editRevision + 1 };
   await tx.update(invitations).set(changes).where(eq(invitations.id, row.id));
   return { row: { ...row, ...changes }, people };
 }
@@ -152,16 +161,16 @@ export async function createInvitation(input: { label: string; seatAllowance: nu
     throw new RsvpError("Enter an invitation label and a whole number of seats greater than zero.");
   }
   const [row] = await getDb().insert(invitations).values({ label, token: newToken(), seatAllowance }).returning();
-  return { id: row.id, label, token: row.token, seatAllowance, attendance: null, status: "unanswered", listVersion: 0, editRevision: 0, attendees: [] };
+  return { id: row.id, label, token: row.token, seatAllowance, attendance: null, ticketPurchase: null, status: "unanswered", listVersion: 0, editRevision: 0, attendees: [] };
 }
 
 export async function listInvitations(): Promise<HostInvitation[]> {
   const rows = await invitationWithPeople(getDb()).orderBy(asc(invitations.createdAt), invitations.id, attendees.position);
   const groups = new Map<string, HostInvitation>();
-  for (const { invitation: { id, label, token, seatAllowance, status, attendance, listVersion, editRevision }, person } of rows) {
+  for (const { invitation: { id, label, token, seatAllowance, status, attendance, ticketPurchase, listVersion, editRevision }, person } of rows) {
     let invitation = groups.get(id);
     if (!invitation) {
-      invitation = { id, label, token, seatAllowance, status, attendance, listVersion, editRevision, attendees: [] };
+      invitation = { id, label, token, seatAllowance, status, attendance, ticketPurchase, listVersion, editRevision, attendees: [] };
       groups.set(id, invitation);
     }
     if (person) invitation.attendees.push(person);

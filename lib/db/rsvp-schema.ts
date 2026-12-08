@@ -7,6 +7,7 @@ export const invitations = pgTable("invitations", {
   seatAllowance: integer("seat_allowance").notNull(),
   status: text("status").$type<"unanswered" | "pending" | "confirmed" | "declined" | "not-approved">().notNull().default("unanswered"),
   attendance: text("attendance").$type<"dinner" | "party" | "both" | "decline">(),
+  ticketPurchase: text("ticket_purchase").$type<"guest" | "host">(),
   listVersion: integer("list_version").notNull().default(0),
   editRevision: integer("edit_revision").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

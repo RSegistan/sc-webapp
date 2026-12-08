@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { getE2eEnv } from "../lib/env";
 import { createInvitation, listInvitations, replaceInvitationLink, reviewRsvp, saveHostRsvp } from "../lib/rsvp";
 
 async function invitation(seatAllowance = 2) {
@@ -51,7 +52,7 @@ test("invalid, missing, and replaced tokens do not disclose event data", async (
     expect(await response.text()).not.toContain("Sample Venue");
   }
   const created = await invitation();
-  await request.post(`/api/invitations/${created.token}`, { data: { attendance: "party", attendees: [{ name: "Guest" }] } });
+  await request.post(`/api/invitations/${created.token}`, { data: { attendance: "party", ticketPurchase: "guest", attendees: [{ name: "Guest" }] } });
   const replacement = await replaceInvitationLink(created.id);
   expect((await request.get(`/api/invitations/${created.token}`)).status()).toBe(404);
   const staleWrite = await request.post(`/api/invitations/${created.token}`, { data: { attendance: "decline", attendees: [] } });
@@ -59,7 +60,7 @@ test("invalid, missing, and replaced tokens do not disclose event data", async (
   const current = await request.get(`/api/invitations/${replacement}`);
   expect(current.status()).toBe(200);
   expect(current.headers()["cache-control"]).toContain("no-store");
-  expect(await current.json()).toMatchObject({ status: "pending", attendance: "party", attendees: [{ name: "Guest" }] });
+  expect(await current.json()).toMatchObject({ status: "pending", attendance: "party", ticketPurchase: "guest", attendees: [{ name: "Guest" }] });
 });
 
 test("a dinner guest can retain only their own saved dietary answer", async ({ request }) => {
@@ -69,12 +70,12 @@ test("a dinner guest can retain only their own saved dietary answer", async ({ r
   expect(first.ok()).toBeTruthy();
   const { attendees: [alex] } = await first.json();
 
-  const retained = await request.post(url, { data: { attendance: "both", attendees: [{ id: alex.id, name: "Alex Guest", dietary: "keep" }] } });
+  const retained = await request.post(url, { data: { attendance: "both", ticketPurchase: "guest", attendees: [{ id: alex.id, name: "Alex Guest", dietary: "keep" }] } });
   expect(retained.ok()).toBeTruthy();
   expect(await retained.json()).toMatchObject({ attendees: [{ id: alex.id, name: "Alex Guest", hasDietaryAnswer: true }] });
-  const changed = await request.post(url, { data: { attendance: "both", attendees: [{ id: alex.id, name: "Mia Guest", dietary: "keep" }] } });
+  const changed = await request.post(url, { data: { attendance: "both", ticketPurchase: "guest", attendees: [{ id: alex.id, name: "Mia Guest", dietary: "keep" }] } });
   expect(changed.status()).toBe(400);
-  expect(await (await request.get(url)).json()).toMatchObject({ attendance: "both", attendees: [{ name: "Alex Guest" }] });
+  expect(await (await request.get(url)).json()).toMatchObject({ attendance: "both", ticketPurchase: "guest", attendees: [{ name: "Alex Guest" }] });
 });
 
 test("saved dietary answers survive party-only attendance and remain host-only", async ({ request }) => {
@@ -86,26 +87,26 @@ test("saved dietary answers survive party-only attendance and remain host-only",
   await saveHostRsvp(created.id, { attendance: "dinner", attendees: [{ id, name: "Casey Guest", dietary: "keep" }] }, created.editRevision + 1);
   await reviewRsvp(created.id, { decision: "approve", listVersion: 1 });
 
-  const partyOnly = await request.post(url, { data: { attendance: "party", attendees: [{ id, name: "Casey Guest" }] } });
+  const partyOnly = await request.post(url, { data: { attendance: "party", ticketPurchase: "guest", attendees: [{ id, name: "Casey Guest" }] } });
   expect(partyOnly.ok()).toBeTruthy();
-  expect(await partyOnly.json()).toMatchObject({ attendance: "party", attendees: [{ id, hasDietaryAnswer: true }] });
+  expect(await partyOnly.json()).toMatchObject({ attendance: "party", ticketPurchase: "guest", attendees: [{ id, hasDietaryAnswer: true }] });
   expect(JSON.stringify(await partyOnly.json())).not.toContain("Sesame allergy");
   expect(await (await listInvitations()).find((item) => item.id === created.id)?.attendees).toMatchObject([{ dietary: "restriction", note: "Sesame allergy" }]);
 
   const dinner = await request.post(url, { data: {
-    attendance: "both",
+    attendance: "both", ticketPurchase: "guest",
     attendees: [{ id, name: "Casey Guest", dietary: "keep" }],
   } });
   expect(dinner.ok()).toBeTruthy();
-  expect(await dinner.json()).toMatchObject({ status: "confirmed", attendance: "both", attendees: [{ id, hasDietaryAnswer: true }] });
+  expect(await dinner.json()).toMatchObject({ status: "confirmed", attendance: "both", ticketPurchase: "guest", attendees: [{ id, hasDietaryAnswer: true }] });
 });
 
 test("approval for a reviewed list is rejected after a guest changes names", async ({ request }) => {
   const created = await invitation();
-  await request.post(`/api/invitations/${created.token}`, { data: { attendance: "party", attendees: [{ name: "Original guest" }] } });
+  await request.post(`/api/invitations/${created.token}`, { data: { attendance: "party", ticketPurchase: "guest", attendees: [{ name: "Original guest" }] } });
   const reviewed = (await listInvitations()).find((item) => item.id === created.id)!;
   const [, approval] = await Promise.allSettled([
-    request.post(`/api/invitations/${created.token}`, { data: { attendance: "party", attendees: [{ name: "Changed guest" }] } }),
+    request.post(`/api/invitations/${created.token}`, { data: { attendance: "party", ticketPurchase: "guest", attendees: [{ name: "Changed guest" }] } }),
     reviewRsvp(created.id, { decision: "approve", listVersion: reviewed.listVersion }),
   ]);
   if (approval.status === "rejected") expect(approval.reason).toMatchObject({ status: 409 });
@@ -113,16 +114,39 @@ test("approval for a reviewed list is rejected after a guest changes names", asy
 });
 
 test("guest responses are read only after the cutoff @closed", async ({ request }) => {
-  test.skip(process.env.E2E_CLOSED !== "1", "Run in the cutoff test environment.");
+  test.skip(getE2eEnv().E2E_CLOSED !== "1", "Run in the cutoff test environment.");
   const created = await invitation();
   const url = `/api/invitations/${created.token}`;
   const read = await request.get(url);
   expect(read.status()).toBe(200);
   expect(await read.json()).toMatchObject({ canEdit: false });
-  const write = await request.post(url, { data: { attendance: "party", attendees: [{ name: "Late guest" }] } });
+  const write = await request.post(url, { data: { attendance: "party", ticketPurchase: "guest", attendees: [{ name: "Late guest" }] } });
   expect(write.status()).toBe(403);
   expect(await write.json()).toMatchObject({
     error: "The RSVP deadline has passed.",
     invitation: { status: "unanswered", canEdit: false, attendees: [] },
   });
+});
+
+test("after-party ticket choices are required, persisted, host-visible, and cleared for dinner or decline", async ({ request }) => {
+  const created = await invitation();
+  const url = `/api/invitations/${created.token}`;
+  const attendees = [{ name: "Ticket Guest", dietary: "none" }];
+  for (const attendance of ["party", "both"]) {
+    for (const ticketPurchase of [undefined, null, "invalid"]) {
+      const invalid = await request.post(url, { data: { attendance, attendees, ticketPurchase } });
+      expect(invalid.status()).toBe(400);
+    }
+  }
+  for (const ticketPurchase of ["guest", "host"]) {
+    const saved = await request.post(url, { data: { attendance: "both", attendees, ticketPurchase } });
+    expect(saved.ok()).toBeTruthy();
+    expect(await (await request.get(url)).json()).toMatchObject({ ticketPurchase });
+    expect((await listInvitations()).find((item) => item.id === created.id)).toMatchObject({ ticketPurchase });
+  }
+  const dinner = await request.post(url, { data: { attendance: "dinner", attendees, ticketPurchase: "host" } });
+  expect(await dinner.json()).toMatchObject({ ticketPurchase: null });
+  await request.post(url, { data: { attendance: "party", attendees, ticketPurchase: "host" } });
+  const declined = await request.post(url, { data: { attendance: "decline", attendees: [] } });
+  expect(await declined.json()).toMatchObject({ ticketPurchase: null });
 });

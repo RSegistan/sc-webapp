@@ -8,10 +8,12 @@ Use Node.js 24 and npm. Create a development Neon database or use a local Postgr
 
 ```sh
 npm ci
-cp .env.example .env.local
+if [ ! -e .env ]; then cp -n .env.example .env.local; fi
 ```
 
-Fill in `DATABASE_URL`, `BETTER_AUTH_URL`, and `BETTER_AUTH_SECRET` in `.env.local`. Generate the secret with `openssl rand -hex 32`. Set `DATABASE_DRIVER=pg` for a local PostgreSQL server. For fake event details, set `EVENT_VENUE` and `EVENT_DIRECTIONS_URL` to sample values.
+Fill in `DATABASE_URL`, `BETTER_AUTH_URL`, and `BETTER_AUTH_SECRET` in your local environment file. The auth secret needs at least 32 characters. Generate one with `openssl rand -hex 32`. Set `DATABASE_DRIVER=pg` for a local PostgreSQL server. For fake event details, set `EVENT_VENUE` and `EVENT_DIRECTIONS_URL` to sample values.
+
+T3 Env validates settings when the app or a command uses them. Next.js loads the app's environment files. The migration and provisioning commands use dotenv to read `.env.local` before `.env`. Exported values take precedence. For migrations, an exported database URL takes precedence over either file. At the same level, Drizzle uses `DATABASE_URL_DIRECT`, then Neon's `DATABASE_URL_UNPOOLED`, then `DATABASE_URL`.
 
 ```sh
 npm run db:migrate
@@ -35,10 +37,21 @@ E2E_CLOSED=1 npm run test:e2e -- --grep @closed
 
 The test runner injects an RSVP clock before the cutoff by default. The `@closed` run sets it to the cutoff and exercises the guest read-only view and late host edits.
 
+### Verify the Neon services
+
+`neon.ts` declares a private `uploads` bucket. After linking the intended branch, review `neon config plan` and run `neon deploy` to provision the bucket and load the branch's database and storage settings. Leave `DATABASE_DRIVER` unset so the app uses Neon's WebSocket driver.
+
+```sh
+npm run build
+NEON_VERIFY_SERVICES=1 npm start -- --hostname 127.0.0.1
+```
+
+The opt-in startup check runs a read-only Drizzle transaction against the invitation and auth schemas. It uploads, reads, and deletes a temporary object with synthetic content using `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY`.
+
 ## Release to Vercel
 
 1. Use separate Neon databases or projects for production and for development and preview. Configure sample venue values in preview. Omit `DATABASE_DRIVER` in Vercel to use the Neon WebSocket driver.
-2. Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` for each Vercel environment. Set the auth URL to that environment's HTTPS origin. If the app uses a pooled URL, set `DATABASE_URL_DIRECT` in the environment that runs migrations.
+2. Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` for each Vercel environment. Set the auth URL to that environment's HTTPS origin. Set the direct `DATABASE_URL_UNPOOLED` in the environment that runs migrations. Use the bucket credentials for that same Neon branch when running the Object Storage check.
 3. Generate a migration with `npm run db:generate` when the schema changes. Review the SQL in `drizzle/` and verify it against isolated data. Apply the reviewed migration to the target database with `npm run db:migrate` as a release step.
 4. Provision each host and co-host in the target database and deploy the Next.js app on Vercel's Node.js runtime. Verify host sign-in and a sample invitation in preview before sharing production links.
 

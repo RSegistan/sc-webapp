@@ -15,6 +15,13 @@
       "when": 1796690269382,
       "tag": "0001_host-edit-revision",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796760386495,
+      "tag": "0002_after-party-tickets",
+      "breakpoints": true
     }
   ]
 }

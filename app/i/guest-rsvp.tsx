@@ -6,6 +6,7 @@ import type {
   AttendeeInput,
   GuestInvitation,
   RsvpInput,
+  TicketPurchase,
 } from "@/lib/rsvp-contract";
 
 type GuestRow = {
@@ -69,6 +70,7 @@ export function GuestRsvp({
 }) {
   const [invitation, setInvitation] = useState(initialInvitation);
   const [attendance, setAttendance] = useState<Attending | "">("");
+  const [ticketPurchase, setTicketPurchase] = useState<TicketPurchase | "">(initialInvitation.ticketPurchase ?? "");
   const [rows, setRows] = useState(() => initialRows(initialInvitation));
   const [editing, setEditing] = useState(
     initialInvitation.status === "unanswered",
@@ -88,6 +90,7 @@ export function GuestRsvp({
     setAttendance(
       invitation.attendance === "decline" ? "" : (invitation.attendance ?? ""),
     );
+    setTicketPurchase(invitation.ticketPurchase ?? "");
     setRows(initialRows(invitation));
     setError("");
     setConfirmCancel(false);
@@ -140,6 +143,8 @@ export function GuestRsvp({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!attendance) return setError("Choose what your group will attend.");
+    if (attendance !== "dinner" && !ticketPurchase)
+      return setError("Choose who will buy the after-party tickets for your group.");
     const cleaned = rows.map((row) => ({ ...row, name: row.name.trim() }));
     if (cleaned.some((row) => !row.name))
       return setError("Enter a full name for each guest.");
@@ -166,7 +171,7 @@ export function GuestRsvp({
           : {}),
       }),
     );
-    void save({ attendance, attendees });
+    void save({ attendance, attendees, ticketPurchase: attendance === "dinner" ? null : ticketPurchase || null });
   }
 
   function decline() {
@@ -221,13 +226,16 @@ export function GuestRsvp({
               to{" "}
               <time dateTime="2027-01-01T03:00:00-05:00">Jan 1, 3:00 a.m.</time>
             </p>
+            <p>{invitation.event.afterParty.name} at {invitation.event.afterParty.venue}</p>
+            <a href={invitation.event.afterParty.directionsUrl} target="_blank" rel="noreferrer">Open after-party map</a>
+            <p>Tickets are required. Tell us below who will buy them for your group.</p>
             <p>Head home whenever you&apos;d like.</p>
           </div>
         </section>
 
         <dl className="details">
           <div>
-            <dt>Venue</dt>
+            <dt>Dinner venue</dt>
             <dd>
               {invitation.event.venue}
               <br />
@@ -287,6 +295,9 @@ export function GuestRsvp({
               {responseAttendance && (
                 <div className="summary-guests">
                   <strong>{attendanceLabels[responseAttendance]}</strong>
+                  {responseAttendance !== "dinner" && (
+                    <p>{invitation.ticketPurchase === "guest" ? "Your group will buy its own after-party tickets." : invitation.ticketPurchase === "host" ? "You asked the host to buy after-party tickets for your group." : "Ticket purchase preference not provided."}</p>
+                  )}
                   <p>
                     {invitation.attendees.map((guest) => guest.name).join(", ")}
                   </p>
@@ -361,6 +372,17 @@ export function GuestRsvp({
                     ))}
                   </div>
                 </fieldset>
+
+                {(attendance === "party" || attendance === "both") && (
+                  <fieldset>
+                    <legend>Who will buy the after-party tickets?</legend>
+                    <p>This choice applies to everyone on this RSVP.</p>
+                    <div className="choices">
+                      <label><input type="radio" name="ticketPurchase" value="guest" checked={ticketPurchase === "guest"} onChange={() => { setTicketPurchase("guest"); setError(""); }} />We’ll buy our own tickets</label>
+                      <label><input type="radio" name="ticketPurchase" value="host" checked={ticketPurchase === "host"} onChange={() => { setTicketPurchase("host"); setError(""); }} />Please buy tickets for us</label>
+                    </div>
+                  </fieldset>
+                )}
 
                 <div className="people">
                   {rows.map((row, index) => (

@@ -7,6 +7,7 @@ import type {
   Attendance,
   HostInvitation,
   RsvpInput,
+  TicketPurchase,
 } from "@/lib/rsvp-contract";
 import { SignOutButton } from "./sign-out-button";
 
@@ -342,6 +343,7 @@ function InvitationCard({
   const [attendance, setAttendance] = useState<Attendance>(
     invitation.attendance ?? "dinner",
   );
+  const [ticketPurchase, setTicketPurchase] = useState<TicketPurchase | "">(invitation.ticketPurchase ?? "");
   const [snapshot, setSnapshot] = useState(invitation);
   const [editOpen, setEditOpen] = useState(false);
   const [loadingDraft, setLoadingDraft] = useState(false);
@@ -352,6 +354,7 @@ function InvitationCard({
     people: GuestDraft[],
   ): RsvpInput => ({
     attendance: nextAttendance,
+    ticketPurchase: partying(nextAttendance) ? ticketPurchase || null : null,
     attendees:
       nextAttendance === "decline"
         ? []
@@ -429,6 +432,7 @@ function InvitationCard({
             <strong>Attendance:</strong>{" "}
             {attendanceNames[invitation.attendance]}
           </p>
+          {partying(invitation.attendance) && <p><strong>After-party tickets:</strong>{" "}{invitation.ticketPurchase === "host" ? `Host to buy for ${invitation.attendees.length} guests` : invitation.ticketPurchase === "guest" ? "Guests buying their own" : "Not answered"}</p>}
           <ul>
             {invitation.attendees.map((person) => (
               <li key={person.id}>
@@ -469,6 +473,7 @@ function InvitationCard({
               setSnapshot(latest);
               setGuests(draftGuests(latest));
               setAttendance(latest.attendance ?? "dinner");
+              setTicketPurchase(latest.ticketPurchase ?? "");
               setEditOpen(true);
             }
           }}
@@ -491,6 +496,16 @@ function InvitationCard({
               ))}
             </select>
           </label>
+          {partying(attendance) && (
+            <label>
+              After-party tickets
+              <select value={ticketPurchase} onChange={(event) => setTicketPurchase(event.target.value as TicketPurchase | "")}>
+                <option value="">Choose who will buy tickets</option>
+                <option value="guest">Guests buying their own</option>
+                <option value="host">Host to buy for the group</option>
+              </select>
+            </label>
+          )}
           {attendance !== "decline" && (
             <div className="guest-editor">
               {guests.map((guest, index) => (

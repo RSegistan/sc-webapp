@@ -1,3 +1,5 @@
+export type TicketPurchase = "guest" | "host";
+
 export type Attending = "dinner" | "party" | "both";
 export type Attendance = Attending | "decline";
 export type RsvpStatus = "unanswered" | "pending" | "confirmed" | "declined" | "not-approved";
@@ -11,6 +13,7 @@ export type AttendeeInput = {
 
 export type RsvpInput = {
   attendance: Attendance;
+  ticketPurchase?: TicketPurchase | null;
   attendees: AttendeeInput[];
 };
 
@@ -18,9 +21,10 @@ export type GuestInvitation = {
   seatAllowance: number;
   status: RsvpStatus;
   attendance: Attendance | null;
+  ticketPurchase: TicketPurchase | null;
   attendees: { id: string; name: string; hasDietaryAnswer: boolean }[];
   canEdit: boolean;
-  event: { venue: string; directionsUrl: string };
+  event: { venue: string; directionsUrl: string; afterParty: { name: string; venue: string; directionsUrl: string } };
 };
 
 export type HostInvitation = {
@@ -30,6 +34,7 @@ export type HostInvitation = {
   seatAllowance: number;
   status: RsvpStatus;
   attendance: Attendance | null;
+  ticketPurchase: TicketPurchase | null;
   listVersion: number;
   editRevision: number;
   attendees: {

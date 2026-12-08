@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
+import { getE2eEnv } from "./lib/env";
 
-const baseURL = process.env.E2E_BASE_URL;
-if (!baseURL) throw new Error("Run Playwright with npm run test:e2e to start an isolated database.");
+const { E2E_BASE_URL: baseURL } = getE2eEnv();
 
 export default defineConfig({
   testDir: "./tests",

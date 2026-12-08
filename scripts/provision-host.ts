@@ -1,26 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
-import { loadEnvFile } from "node:process";
 import { hashPassword } from "better-auth/crypto";
+import { config } from "dotenv";
 import { closeDb, getDb } from "@/lib/db";
 import { account, user } from "@/lib/db/auth-schema";
+import { getHostProvisionEnv } from "@/lib/env";
 
-if (existsSync(".env.local")) loadEnvFile(".env.local");
-
-const username = process.env.HOST_USERNAME?.trim();
-const password = process.env.HOST_PASSWORD;
-const name = process.env.HOST_NAME?.trim();
-const email = process.env.HOST_EMAIL?.trim().toLowerCase();
-if (!username || !password || !name || !email) {
-  throw new Error("HOST_USERNAME, HOST_PASSWORD, HOST_NAME, and HOST_EMAIL are required");
-}
-if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
-  throw new Error("HOST_USERNAME must be 3 to 30 letters, numbers, dots, hyphens, or underscores");
-}
-if (password.length < 8 || password.length > 128) {
-  throw new Error("HOST_PASSWORD must be 8 to 128 characters");
-}
-if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("HOST_EMAIL must be a valid email address");
+config({ path: [".env.local", ".env"], quiet: true });
+const { HOST_USERNAME, HOST_PASSWORD, HOST_NAME, HOST_EMAIL } = getHostProvisionEnv();
 
 async function provision(credentials: { username: string; password: string; name: string; email: string }) {
   const { username, password, name, email } = credentials;
@@ -46,7 +32,7 @@ async function provision(credentials: { username: string; password: string; name
   console.log(`Provisioned host account ${username}`);
 }
 
-provision({ username, password, name, email }).catch(() => {
+provision({ username: HOST_USERNAME, password: HOST_PASSWORD, name: HOST_NAME, email: HOST_EMAIL }).catch(() => {
   console.error("Could not provision the host account. Check the database connection, migration, and email address.");
   process.exitCode = 1;
 }).finally(closeDb);
