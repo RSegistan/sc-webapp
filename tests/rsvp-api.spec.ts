@@ -65,7 +65,7 @@ test("approval for a reviewed list is rejected after a guest changes names", asy
   expect(await (await request.get(`/api/invitations/${created.token}`)).json()).toMatchObject({ status: "pending", attendees: [{ name: "Changed guest" }] });
 });
 
-test("guest responses are read only after the cutoff", async ({ request }) => {
+test("guest responses are read only after the cutoff @closed", async ({ request }) => {
   test.skip(process.env.E2E_CLOSED !== "1", "Run in the cutoff test environment.");
   const created = await invitation();
   const url = `/api/invitations/${created.token}`;
