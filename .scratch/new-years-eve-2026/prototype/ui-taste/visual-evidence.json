@@ -1,0 +1,166 @@
+{
+  "schemaVersion": "uizze.visual-evidence.v1",
+  "scope": "New Year's Eve invitation and RSVP prototype, layout and form polish",
+  "platform": "web",
+  "sources": [
+    {
+      "path": "../invitation.html",
+      "sha256": "dff2b175017f2372277d887a34f84e4d3a0c9b43e0701af6e25cd0e1d9f58830"
+    }
+  ],
+  "comparison": "existing-system",
+  "comparisonNote": "The incumbent and final layouts were inspected at matching browser viewport widths in the in-chat render. Local baseline PNGs exclude a 15-pixel scrollbar strip. Final captures hide the scrollbar for full-width images.",
+  "requiredChecks": [
+    {
+      "id": "mobile",
+      "kind": "visual"
+    },
+    {
+      "id": "intermediate",
+      "kind": "visual"
+    },
+    {
+      "id": "desktop",
+      "kind": "visual"
+    },
+    {
+      "id": "rsvp-flow",
+      "kind": "interaction"
+    },
+    {
+      "id": "heading-contrast",
+      "kind": "visual"
+    }
+  ],
+  "checks": [
+    {
+      "id": "mobile",
+      "state": "First RSVP",
+      "status": "pass",
+      "environment": {
+        "kind": "browser",
+        "name": "Headless Chrome 147 on macOS",
+        "width": 390,
+        "height": 844
+      },
+      "observed": "Compared the incumbent and refined layouts at the same nominal viewport. The title flows onto one line, the date and RSVP link fit together, and three full-row attendance choices precede a full-width submit button.",
+      "artifacts": [
+        {
+          "path": "before-mobile.png",
+          "sha256": "295dfe679c9d790a8c0efc56e202fccfa518d0d951cb3e100c38a44a1405eefa",
+          "kind": "image",
+          "pixelWidth": 375,
+          "pixelHeight": 1572
+        },
+        {
+          "path": "../invitation-preview.png",
+          "sha256": "2d67ba250efcc99ee0d3d4d2ae08f7fe1a0035477b28aff259bdc23bf2abfff6",
+          "kind": "image",
+          "pixelWidth": 390,
+          "pixelHeight": 1557
+        }
+      ]
+    },
+    {
+      "id": "intermediate",
+      "state": "First RSVP",
+      "status": "pass",
+      "environment": {
+        "kind": "browser",
+        "name": "Headless Chrome 147 on macOS",
+        "width": 560,
+        "height": 900
+      },
+      "observed": "The hybrid layout shows all three attendance choices with an intact after-party label. Document and invitation bounds also fit at 320 CSS pixels with ordinary scrollbars.",
+      "artifacts": [
+        {
+          "path": "after-intermediate.png",
+          "sha256": "e93a71d4904a4adc5af293e77127938e203352a6ebdd8dc8fa8bee79906e94cb",
+          "kind": "image",
+          "pixelWidth": 560,
+          "pixelHeight": 1404
+        }
+      ]
+    },
+    {
+      "id": "desktop",
+      "state": "First RSVP",
+      "status": "pass",
+      "environment": {
+        "kind": "browser",
+        "name": "Headless Chrome 147 on macOS",
+        "width": 728,
+        "height": 900
+      },
+      "observed": "Compared the incumbent and refined layouts at the same nominal viewport. The title fits beside the date, overnight endpoints are distinct, the apartment unit stays together, and decline reads as a secondary action.",
+      "artifacts": [
+        {
+          "path": "before-desktop.png",
+          "sha256": "c71fbba0026ab15b3aec2528d339f961c0ed9e72143092bfc923182b0ecfa607",
+          "kind": "image",
+          "pixelWidth": 713,
+          "pixelHeight": 1219
+        },
+        {
+          "path": "after-desktop.png",
+          "sha256": "779f174bbed9e2714947293f1ed170132b54fe31978620917187da581611774b",
+          "kind": "image",
+          "pixelWidth": 728,
+          "pixelHeight": 1133
+        }
+      ]
+    },
+    {
+      "id": "rsvp-flow",
+      "state": "New, pending, confirmed, revised, not approved, declined, and closed sample invitations",
+      "status": "pass",
+      "environment": {
+        "kind": "browser",
+        "name": "Headless Chrome 147 on macOS",
+        "width": 390,
+        "height": 844
+      },
+      "observed": "Keyboard focus advances from the hero RSVP link to the first attendance control. Validation recovers after correction. The saved review shows attendance and names separately. Submitted dietary text is cleared from the guest form.",
+      "artifacts": [
+        {
+          "path": "approved-mobile.png",
+          "sha256": "e4c2b23501a74f3bb2eb6280abbed2a18ccfe8334e88b05da28e376e5be1de22",
+          "kind": "image",
+          "pixelWidth": 390,
+          "pixelHeight": 1349
+        }
+      ],
+      "steps": [
+        "Activate the hero RSVP link with Enter, then Tab to Dinner only and check its visible focus outline.",
+        "Submit empty and whitespace-only values, then correct the full name and dietary details.",
+        "Add a second guest, submit, and simulate host approval.",
+        "Change attendance while keeping both names, then change one name and submit again.",
+        "Simulate not approved, keep the RSVP when prompted, then cancel the whole invitation and check the closed preview."
+      ]
+    },
+    {
+      "id": "heading-contrast",
+      "state": "Burgundy headings on the invitation background",
+      "status": "fail",
+      "environment": {
+        "kind": "browser",
+        "name": "Headless Chrome 147 on macOS",
+        "width": 390,
+        "height": 844
+      },
+      "observed": "The specified #8A0A23 heading fill on #000 measures 2.15:1. The chosen palette is retained.",
+      "artifacts": [
+        {
+          "path": "../invitation-preview.png",
+          "sha256": "2d67ba250efcc99ee0d3d4d2ae08f7fe1a0035477b28aff259bdc23bf2abfff6",
+          "kind": "image",
+          "pixelWidth": 390,
+          "pixelHeight": 1557
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    "The specified #8A0A23 heading fill on #000 measures 2.15:1. The chosen palette is retained."
+  ]
+}
