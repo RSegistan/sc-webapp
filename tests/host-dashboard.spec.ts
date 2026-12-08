@@ -172,3 +172,46 @@ test("host API validates JSON content and rejects foreign origins", async ({ pag
   const malformed = await page.request.post("/host/api", { data: { action: "create", label: 42, seatAllowance: "one" } });
   expect(malformed.status()).toBe(400);
 });
+
+test("host can withdraw an invitation, find it in withdrawn history, and restore it", async ({ page }) => {
+  const invitation = await createInvitation({ label: "Withdraw dashboard fixture", seatAllowance: 1 });
+  await saveHostRsvp(
+    invitation.id,
+    { attendance: "dinner", attendees: [{ name: "Withdrawn Guest", dietary: "none" }] },
+    invitation.editRevision,
+  );
+  await reviewRsvp(invitation.id, { decision: "approve", listVersion: 1 });
+  await signIn(page);
+
+  const summaryCounts = page.locator(".dashboard-summary strong");
+  const dinnerBefore = Number(await summaryCounts.nth(0).textContent());
+  const card = page.locator("article.invitation-card").filter({ hasText: "Withdraw dashboard fixture" });
+  await expect(card).toContainText("Confirmed");
+  await expect(card.getByRole("button", { name: "Replace link" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Edit seat allowance" })).toBeVisible();
+  await expect(card.getByText("Edit or cancel RSVP")).toBeVisible();
+
+  await card.getByRole("button", { name: "Withdraw" }).click();
+  await expect(page.locator("article.invitation-card").filter({ hasText: "Withdraw dashboard fixture" })).toHaveCount(0);
+  await expect(summaryCounts.nth(0)).toHaveText(String(dinnerBefore - 1));
+  await expect(page.getByRole("region", { name: "Dinner only", exact: true })).not.toContainText("Withdrawn Guest");
+
+  await page.getByRole("radio", { name: "Withdrawn" }).click();
+  const withdrawn = page.locator("article.invitation-card").filter({ hasText: "Withdraw dashboard fixture" });
+  await expect(withdrawn).toBeVisible();
+  await expect(withdrawn.getByRole("button", { name: "Restore" })).toBeVisible();
+  await expect(withdrawn.getByRole("button", { name: "Replace link" })).toHaveCount(0);
+  await expect(withdrawn.getByRole("button", { name: "Edit seat allowance" })).toHaveCount(0);
+  await expect(withdrawn.getByText("Edit or cancel RSVP")).toHaveCount(0);
+  await expect(withdrawn.getByRole("button", { name: "Approve reviewed list" })).toHaveCount(0);
+
+  await withdrawn.getByRole("button", { name: "Restore" }).click();
+  await expect(page.locator("article.invitation-card").filter({ hasText: "Withdraw dashboard fixture" })).toHaveCount(0);
+
+  await page.getByRole("radio", { name: "Live" }).click();
+  const restored = page.locator("article.invitation-card").filter({ hasText: "Withdraw dashboard fixture" });
+  await expect(restored).toContainText("Confirmed");
+  await expect(summaryCounts.nth(0)).toHaveText(String(dinnerBefore));
+  await expect(page.getByRole("region", { name: "Dinner only", exact: true })).toContainText("Withdrawn Guest");
+  await expect(restored.getByRole("button", { name: "Withdraw" })).toBeVisible();
+});

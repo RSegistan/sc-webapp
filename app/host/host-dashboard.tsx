@@ -3,6 +3,11 @@
 import { Button } from "@ui-sdk/react/button";
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
+import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@ui-sdk/react/segmented-control";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type {
@@ -21,6 +26,7 @@ type GuestDraft = {
   dietary: "none" | "restriction";
   note: string;
 };
+type ListView = "live" | "withdrawn";
 const statusNames: Record<HostInvitation["status"], string> = {
   unanswered: "Unanswered",
   pending: "Pending approval",
@@ -47,7 +53,9 @@ export function HostDashboard({
   origin: string;
 }) {
   const router = useRouter();
+  const [listView, setListView] = useState<ListView>("live");
   const [invitations, setInvitations] = useState(initialInvitations);
+  const [liveInvitations, setLiveInvitations] = useState(initialInvitations);
   const [label, setLabel] = useState("");
   const [seats, setSeats] = useState("2");
   const [message, setMessage] = useState("");
@@ -66,12 +74,23 @@ export function HostDashboard({
     };
   }, []);
 
-  async function readInvitations(): Promise<HostInvitation[]> {
-    const response = await fetch("/host/api", { cache: "no-store" });
+  async function readInvitations(include?: "withdrawn"): Promise<HostInvitation[]> {
+    const path = include === "withdrawn" ? "/host/api?include=withdrawn" : "/host/api";
+    const response = await fetch(path, { cache: "no-store" });
     if (response.status === 401) router.replace("/host/sign-in");
     if (!response.ok)
       throw new Error("Could not load the latest guest list. Try again.");
     return response.json();
+  }
+
+  async function refreshLists(view: ListView = listView) {
+    const live = await readInvitations();
+    setLiveInvitations(live);
+    if (view === "withdrawn") {
+      setInvitations(await readInvitations("withdrawn"));
+    } else {
+      setInvitations(live);
+    }
   }
 
   async function loadInvitation(id: string) {
@@ -97,10 +116,10 @@ export function HostDashboard({
       const body = await response.json();
       if (!response.ok) {
         if (response.status === 401) router.replace("/host/sign-in");
-        if (response.status === 409) setInvitations(await readInvitations());
+        if (response.status === 409) await refreshLists();
         throw new Error(body.error ?? "Could not update the invitation.");
       }
-      setInvitations(await readInvitations());
+      await refreshLists();
       return body;
     } catch (error) {
       setMessage(
@@ -109,6 +128,20 @@ export function HostDashboard({
           : "Could not update the invitation.",
       );
       return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function switchListView(next: ListView) {
+    if (next === listView) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await refreshLists(next);
+      setListView(next);
+    } catch {
+      setMessage("Could not load the latest guest list. Try again.");
     } finally {
       setBusy(false);
     }
@@ -141,8 +174,10 @@ export function HostDashboard({
   async function copyCatering() {
     setBusy(true);
     setMessage("");
+    const viewingLive = listView === "live";
     const summary = readInvitations().then((current) => {
-      setInvitations(current);
+      setLiveInvitations(current);
+      if (viewingLive) setInvitations(current);
       return cateringSummary(current);
     });
     try {
@@ -173,7 +208,7 @@ export function HostDashboard({
     }
   }
 
-  const confirmed = invitations.filter((item) => item.status === "confirmed");
+  const confirmed = liveInvitations.filter((item) => item.status === "confirmed");
   const dinner = confirmed.flatMap((item) =>
     attending(item.attendance) ? item.attendees : [],
   );
@@ -183,7 +218,8 @@ export function HostDashboard({
   const both = confirmed.flatMap((item) =>
     item.attendance === "both" ? item.attendees : [],
   );
-  const catering = cateringSummary(invitations);
+  const catering = cateringSummary(liveInvitations);
+  const withdrawnView = listView === "withdrawn";
 
   return (
     <main className="host-dashboard">
@@ -239,37 +275,39 @@ export function HostDashboard({
           <AttendanceRegion name="Both" people={both} />
         </div>
       </section>
-      <section className="invitation-create">
-        <div>
-          <h2>Create a private link</h2>
-        </div>
-        <form onSubmit={create}>
-          <label>
-            Invitation label
-            <input
-              value={label}
-              onChange={(event) => setLabel(event.target.value)}
-              required
-              maxLength={120}
-              placeholder="The Rivera family"
-            />
-          </label>
-          <label>
-            Seats
-            <input
-              type="number"
-              min="1"
-              step="1"
-              value={seats}
-              onChange={(event) => setSeats(event.target.value)}
-              required
-            />
-          </label>
-          <Button type="submit" disabled={busy}>
-            Create invitation
-          </Button>
-        </form>
-      </section>
+      {!withdrawnView && (
+        <section className="invitation-create">
+          <div>
+            <h2>Create a private link</h2>
+          </div>
+          <form onSubmit={create}>
+            <label>
+              Invitation label
+              <input
+                value={label}
+                onChange={(event) => setLabel(event.target.value)}
+                required
+                maxLength={120}
+                placeholder="The Rivera family"
+              />
+            </label>
+            <label>
+              Seats
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={seats}
+                onChange={(event) => setSeats(event.target.value)}
+                required
+              />
+            </label>
+            <Button type="submit" disabled={busy}>
+              Create invitation
+            </Button>
+          </form>
+        </section>
+      )}
       {message && (
         <p className="dashboard-message" role="status">
           {message}
@@ -279,19 +317,40 @@ export function HostDashboard({
         <div className="section-heading">
           <div>
             <h2>
-              Invitations <span>{invitations.length}</span>
+              {withdrawnView ? "Withdrawn invitations" : "Invitations"}{" "}
+              <span>{invitations.length}</span>
             </h2>
           </div>
+          <SegmentedControl
+            aria-label="Invitation list"
+            value={listView}
+            onValueChange={(value) => {
+              if (value === "live" || value === "withdrawn") void switchListView(value);
+            }}
+          >
+            <SegmentedControlIndicator />
+            <SegmentedControlItem value="live" disabled={busy}>
+              Live
+            </SegmentedControlItem>
+            <SegmentedControlItem value="withdrawn" disabled={busy}>
+              Withdrawn
+            </SegmentedControlItem>
+          </SegmentedControl>
         </div>
         {invitations.length === 0 ? (
-          <p className="empty-state">Your invitations will appear here.</p>
+          <p className="empty-state">
+            {withdrawnView
+              ? "No withdrawn invitations yet."
+              : "Your invitations will appear here."}
+          </p>
         ) : (
           invitations.map((invitation) => (
             <InvitationCard
-              key={`${invitation.id}-${invitation.editRevision}`}
+              key={`${invitation.id}-${invitation.editRevision}-${listView}`}
               invitation={invitation}
               origin={origin}
               busy={busy}
+              withdrawn={withdrawnView}
               mutate={mutate}
               copyText={copyText}
               loadInvitation={loadInvitation}
@@ -342,12 +401,14 @@ function InvitationCard({
   invitation,
   origin,
   busy,
+  withdrawn,
   mutate,
   copyText,
   loadInvitation,
 }: {
   invitation: HostInvitation;
   busy: boolean;
+  withdrawn: boolean;
   origin: string;
   mutate: (payload: Record<string, unknown>) => Promise<unknown>;
   copyText: (text: string, success: string) => Promise<void>;
@@ -433,33 +494,54 @@ function InvitationCard({
             <span className={`status status-${invitation.status}`}>
               {statusNames[invitation.status]}
             </span>
+            {withdrawn ? " · Withdrawn" : null}
           </p>
         </div>
         <div className="card-actions">
-          <Button
-            onClick={() => copyText(link, "Invitation link copied.")}
-            disabled={busy}
-          >
-            Copy link
-          </Button>
-          <Button onClick={rotate} disabled={busy}>
-            Replace link
-          </Button>
+          {!withdrawn && (
+            <>
+              <Button
+                onClick={() => copyText(link, "Invitation link copied.")}
+                disabled={busy}
+              >
+                Copy link
+              </Button>
+              <Button onClick={rotate} disabled={busy}>
+                Replace link
+              </Button>
+              <Button
+                onClick={() => mutate({ action: "withdraw", id: invitation.id })}
+                disabled={busy}
+              >
+                Withdraw
+              </Button>
+            </>
+          )}
+          {withdrawn && (
+            <Button
+              onClick={() => mutate({ action: "restore", id: invitation.id })}
+              disabled={busy}
+            >
+              Restore
+            </Button>
+          )}
         </div>
       </header>
-      <p className="invitation-url">{link}</p>
-      <Button
-        ref={allowanceTrigger}
-        disabled={busy || loadingDraft || allowanceEditor !== null}
-        onClick={async () => {
-          setLoadingDraft(true);
-          const latest = await loadInvitation(invitation.id);
-          setLoadingDraft(false);
-          if (latest) setAllowanceDraft({ value: String(latest.seatAllowance), editRevision: latest.editRevision });
-        }}
-      >
-        Edit seat allowance
-      </Button>
+      {!withdrawn && <p className="invitation-url">{link}</p>}
+      {!withdrawn && (
+        <Button
+          ref={allowanceTrigger}
+          disabled={busy || loadingDraft || allowanceEditor !== null}
+          onClick={async () => {
+            setLoadingDraft(true);
+            const latest = await loadInvitation(invitation.id);
+            setLoadingDraft(false);
+            if (latest) setAllowanceDraft({ value: String(latest.seatAllowance), editRevision: latest.editRevision });
+          }}
+        >
+          Edit seat allowance
+        </Button>
+      )}
       {allowanceEditor && (
         <form
           className="seat-allowance-editor"
@@ -523,7 +605,7 @@ function InvitationCard({
           </ul>
         </div>
       )}
-      {invitation.status === "pending" && (
+      {!withdrawn && invitation.status === "pending" && (
         <div className="review-actions">
           <Button onClick={() => review("approve")} disabled={busy}>
             Approve reviewed list
@@ -533,163 +615,165 @@ function InvitationCard({
           </Button>
         </div>
       )}
-      <details className="host-edit" open={editOpen}>
-        <summary
-          onClick={async (event) => {
-            event.preventDefault();
-            if (busy || loadingDraft) return;
-            if (editOpen) {
-              setEditOpen(false);
-              return;
-            }
-            setLoadingDraft(true);
-            const latest = await loadInvitation(invitation.id);
-            setLoadingDraft(false);
-            if (latest) {
-              setSnapshot(latest);
-              setGuests(draftGuests(latest));
-              setAttendance(latest.attendance ?? "dinner");
-              setTicketPurchase(latest.ticketPurchase ?? "");
-              setEditOpen(true);
-            }
-          }}
-        >
-          Edit or cancel RSVP
-        </summary>
-        <div className="edit-controls">
-          <label>
-            Attendance
-            <select
-              value={attendance}
-              onChange={(event) =>
-                setAttendance(event.target.value as Attendance)
+      {!withdrawn && (
+        <details className="host-edit" open={editOpen}>
+          <summary
+            onClick={async (event) => {
+              event.preventDefault();
+              if (busy || loadingDraft) return;
+              if (editOpen) {
+                setEditOpen(false);
+                return;
               }
-            >
-              {Object.entries(attendanceNames).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {partying(attendance) && (
+              setLoadingDraft(true);
+              const latest = await loadInvitation(invitation.id);
+              setLoadingDraft(false);
+              if (latest) {
+                setSnapshot(latest);
+                setGuests(draftGuests(latest));
+                setAttendance(latest.attendance ?? "dinner");
+                setTicketPurchase(latest.ticketPurchase ?? "");
+                setEditOpen(true);
+              }
+            }}
+          >
+            Edit or cancel RSVP
+          </summary>
+          <div className="edit-controls">
             <label>
-              After-party tickets
-              <select value={ticketPurchase} onChange={(event) => setTicketPurchase(event.target.value as TicketPurchase | "")}>
-                <option value="">Choose who will buy tickets</option>
-                <option value="guest">Guests buying their own</option>
-                <option value="host">Host to buy for the group</option>
+              Attendance
+              <select
+                value={attendance}
+                onChange={(event) =>
+                  setAttendance(event.target.value as Attendance)
+                }
+              >
+                {Object.entries(attendanceNames).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
               </select>
             </label>
-          )}
-          {attendance !== "decline" && (
-            <div className="guest-editor">
-              {guests.map((guest, index) => (
-                <fieldset key={guest.key}>
-                  <legend>Guest {index + 1}</legend>
-                  <label>
-                    Full name
-                    <input
-                      aria-label={`Guest ${index + 1} name`}
-                      value={guest.name}
-                      onChange={(event) =>
-                        setGuests((current) =>
-                          current.map((item) =>
-                            item.key === guest.key
-                              ? { ...item, name: event.target.value }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  {attendance !== "party" && (
-                    <>
-                      <label>
-                        Dietary answer
-                        <select
-                          aria-label={`Guest ${index + 1} dietary answer`}
-                          value={guest.dietary}
-                          onChange={(event) =>
-                            setGuests((current) =>
-                              current.map((item) =>
-                                item.key === guest.key
-                                  ? {
-                                      ...item,
-                                      dietary: event.target
-                                        .value as GuestDraft["dietary"],
-                                    }
-                                  : item,
-                              ),
-                            )
-                          }
-                        >
-                          <option value="none">No restrictions</option>
-                          <option value="restriction">
-                            Has a restriction or allergy
-                          </option>
-                        </select>
-                      </label>
-                      {guest.dietary === "restriction" && (
+            {partying(attendance) && (
+              <label>
+                After-party tickets
+                <select value={ticketPurchase} onChange={(event) => setTicketPurchase(event.target.value as TicketPurchase | "")}>
+                  <option value="">Choose who will buy tickets</option>
+                  <option value="guest">Guests buying their own</option>
+                  <option value="host">Host to buy for the group</option>
+                </select>
+              </label>
+            )}
+            {attendance !== "decline" && (
+              <div className="guest-editor">
+                {guests.map((guest, index) => (
+                  <fieldset key={guest.key}>
+                    <legend>Guest {index + 1}</legend>
+                    <label>
+                      Full name
+                      <input
+                        aria-label={`Guest ${index + 1} name`}
+                        value={guest.name}
+                        onChange={(event) =>
+                          setGuests((current) =>
+                            current.map((item) =>
+                              item.key === guest.key
+                                ? { ...item, name: event.target.value }
+                                : item,
+                            ),
+                          )
+                        }
+                      />
+                    </label>
+                    {attendance !== "party" && (
+                      <>
                         <label>
-                          Dietary note
-                          <textarea
-                            aria-label={`Guest ${index + 1} dietary note`}
-                            value={guest.note}
+                          Dietary answer
+                          <select
+                            aria-label={`Guest ${index + 1} dietary answer`}
+                            value={guest.dietary}
                             onChange={(event) =>
                               setGuests((current) =>
                                 current.map((item) =>
                                   item.key === guest.key
-                                    ? { ...item, note: event.target.value }
+                                    ? {
+                                        ...item,
+                                        dietary: event.target
+                                          .value as GuestDraft["dietary"],
+                                      }
                                     : item,
                                 ),
                               )
                             }
-                          />
+                          >
+                            <option value="none">No restrictions</option>
+                            <option value="restriction">
+                              Has a restriction or allergy
+                            </option>
+                          </select>
                         </label>
-                      )}
-                    </>
-                  )}
-                  {guests.length > 1 && (
-                    <Button
-                      onClick={() =>
-                        setGuests((current) =>
-                          current.filter((item) => item.key !== guest.key),
-                        )
-                      }
-                    >
-                      Remove guest
-                    </Button>
-                  )}
-                </fieldset>
-              ))}
-              {guests.length < invitation.seatAllowance && (
-                <Button onClick={addGuest}>Add guest</Button>
+                        {guest.dietary === "restriction" && (
+                          <label>
+                            Dietary note
+                            <textarea
+                              aria-label={`Guest ${index + 1} dietary note`}
+                              value={guest.note}
+                              onChange={(event) =>
+                                setGuests((current) =>
+                                  current.map((item) =>
+                                    item.key === guest.key
+                                      ? { ...item, note: event.target.value }
+                                      : item,
+                                  ),
+                                )
+                              }
+                            />
+                          </label>
+                        )}
+                      </>
+                    )}
+                    {guests.length > 1 && (
+                      <Button
+                        onClick={() =>
+                          setGuests((current) =>
+                            current.filter((item) => item.key !== guest.key),
+                          )
+                        }
+                      >
+                        Remove guest
+                      </Button>
+                    )}
+                  </fieldset>
+                ))}
+                {guests.length < invitation.seatAllowance && (
+                  <Button onClick={addGuest}>Add guest</Button>
+                )}
+              </div>
+            )}
+            <div className="review-actions">
+              <Button onClick={save} disabled={busy}>
+                Save host changes
+              </Button>
+              {snapshot.status !== "declined" && snapshot.attendance !== null && (
+                <Button
+                  disabled={busy}
+                  onClick={() => {
+                    void mutate({
+                      action: "save",
+                      id: invitation.id,
+                      editRevision: snapshot.editRevision,
+                      input: { attendance: "decline", attendees: [] },
+                    });
+                  }}
+                >
+                  Cancel RSVP
+                </Button>
               )}
             </div>
-          )}
-          <div className="review-actions">
-            <Button onClick={save} disabled={busy}>
-              Save host changes
-            </Button>
-            {snapshot.status !== "declined" && snapshot.attendance !== null && (
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  void mutate({
-                    action: "save",
-                    id: invitation.id,
-                    editRevision: snapshot.editRevision,
-                    input: { attendance: "decline", attendees: [] },
-                  });
-                }}
-              >
-                Cancel RSVP
-              </Button>
-            )}
           </div>
-        </div>
-      </details>
+        </details>
+      )}
     </article>
   );
 }

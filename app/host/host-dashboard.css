@@ -95,3 +95,44 @@
 
 .seat-allowance-editor { margin-top: .8rem; max-width: 24rem; }
 .seat-allowance-editor [data-slot="field"] { display: grid; gap: .4rem; }
+
+.invitation-list [data-slot="segmented-control"] {
+  position: relative;
+  display: inline-flex;
+  isolation: isolate;
+  gap: .15rem;
+  border: 1px solid #e3d5bb44;
+  border-radius: .55rem;
+  background: #050505;
+  padding: .2rem;
+}
+.invitation-list [data-slot="segmented-control-indicator"] {
+  position: absolute;
+  z-index: -1;
+  top: var(--segmented-control-indicator-top);
+  left: var(--segmented-control-indicator-left);
+  width: var(--segmented-control-indicator-width);
+  height: var(--segmented-control-indicator-height);
+  border-radius: .4rem;
+  background: #8a0a2333;
+  transition-property: top, left, width, height;
+  transition-duration: 200ms;
+}
+.invitation-list [data-slot="segmented-control-indicator"]:not([data-visible]),
+.invitation-list [data-slot="segmented-control-indicator"][data-activation-direction="none"] {
+  transition: none;
+}
+.invitation-list [data-slot="segmented-control-item"] {
+  border: 0;
+  border-radius: .4rem;
+  background: transparent;
+  color: var(--host-muted);
+  font-size: .8rem;
+  padding: .45rem .75rem;
+}
+.invitation-list [data-slot="segmented-control-item"][data-checked] {
+  color: var(--host-ink);
+}
+.invitation-list [data-slot="segmented-control-item"]:hover {
+  border-color: transparent;
+}
