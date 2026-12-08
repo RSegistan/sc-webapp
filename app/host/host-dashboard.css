@@ -92,3 +92,6 @@
   .guest-editor fieldset { grid-template-columns: 1fr; }
   .guest-editor fieldset label:last-of-type:has(textarea) { grid-column: auto; }
 }
+
+.seat-allowance-editor { margin-top: .8rem; max-width: 24rem; }
+.seat-allowance-editor [data-slot="field"] { display: grid; gap: .4rem; }

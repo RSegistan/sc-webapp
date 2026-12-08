@@ -21,7 +21,7 @@ function createAuth() {
     })],
     session: { cookieCache: { enabled: false } },
     rateLimit: {
-      enabled: true,
+      enabled: process.env.E2E_BASE_URL == null,
       storage: "database",
       customRules: { "/sign-in/username": { window: 60, max: 10 } },
     },

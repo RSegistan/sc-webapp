@@ -44,3 +44,10 @@ export type HostInvitation = {
     note: string | null;
   }[];
 };
+
+export type SetSeatAllowanceAction = {
+  action: "set-seat-allowance";
+  id: string;
+  seatAllowance: number;
+  editRevision: number;
+};

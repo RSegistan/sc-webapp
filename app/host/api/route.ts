@@ -9,6 +9,7 @@ import {
   reviewRsvp,
   RsvpError,
   saveHostRsvp,
+  setSeatAllowance,
 } from "@/lib/rsvp";
 
 export const dynamic = "force-dynamic";
@@ -113,6 +114,17 @@ export async function POST(request: Request) {
       await reviewRsvp(data.id, {
         decision: data.decision,
         listVersion: data.listVersion,
+      });
+    } else if (data.action === "set-seat-allowance") {
+      if (typeof data.seatAllowance !== "number")
+        throw new RsvpError("Enter a whole number of seats from 1 to 2,147,483,647.");
+      if (typeof data.editRevision !== "number")
+        throw new RsvpError("Reload this invitation before editing it.", 409);
+      await setSeatAllowance({
+        action: "set-seat-allowance",
+        id: data.id,
+        seatAllowance: data.seatAllowance,
+        editRevision: data.editRevision,
       });
     } else if (data.action === "save") {
       if (

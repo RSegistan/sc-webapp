@@ -1,12 +1,15 @@
 "use client";
 
 import { Button } from "@ui-sdk/react/button";
+import { Field, FieldLabel } from "@ui-sdk/react/field";
+import { Input } from "@ui-sdk/react/input";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   Attendance,
   HostInvitation,
   RsvpInput,
+  SetSeatAllowanceAction,
   TicketPurchase,
 } from "@/lib/rsvp-contract";
 import { SignOutButton } from "./sign-out-button";
@@ -49,6 +52,19 @@ export function HostDashboard({
   const [seats, setSeats] = useState("2");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return;
+    let active = true;
+    void import("@ui-sdk/react/agent").then(({ createAgent }) => {
+      if (!active) return;
+      (window as Window & { createUiAgent?: typeof createAgent }).createUiAgent = createAgent;
+    });
+    return () => {
+      active = false;
+      delete (window as Window & { createUiAgent?: unknown }).createUiAgent;
+    };
+  }, []);
 
   async function readInvitations(): Promise<HostInvitation[]> {
     const response = await fetch("/host/api", { cache: "no-store" });
@@ -347,8 +363,14 @@ function InvitationCard({
   const [snapshot, setSnapshot] = useState(invitation);
   const [editOpen, setEditOpen] = useState(false);
   const [loadingDraft, setLoadingDraft] = useState(false);
+  const [allowanceDraft, setAllowanceDraft] = useState<{ value: string; editRevision: number } | null>(null);
+  const allowanceTrigger = useRef<HTMLButtonElement>(null);
   const nextDraft = useRef(1);
   const link = `${origin}/i/${invitation.token}`;
+  const allowanceEditor =
+    allowanceDraft && allowanceDraft.editRevision === invitation.editRevision
+      ? allowanceDraft
+      : null;
   const payloadFor = (
     nextAttendance: Attendance,
     people: GuestDraft[],
@@ -426,6 +448,60 @@ function InvitationCard({
         </div>
       </header>
       <p className="invitation-url">{link}</p>
+      <Button
+        ref={allowanceTrigger}
+        disabled={busy || loadingDraft || allowanceEditor !== null}
+        onClick={async () => {
+          setLoadingDraft(true);
+          const latest = await loadInvitation(invitation.id);
+          setLoadingDraft(false);
+          if (latest) setAllowanceDraft({ value: String(latest.seatAllowance), editRevision: latest.editRevision });
+        }}
+      >
+        Edit seat allowance
+      </Button>
+      {allowanceEditor && (
+        <form
+          className="seat-allowance-editor"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const result = await mutate({
+              action: "set-seat-allowance",
+              id: invitation.id,
+              seatAllowance: Number(allowanceEditor.value),
+              editRevision: allowanceEditor.editRevision,
+            } satisfies SetSeatAllowanceAction);
+            if (result) setAllowanceDraft(null);
+          }}
+        >
+          <Field>
+            <FieldLabel>Seat allowance</FieldLabel>
+            <Input
+              type="number"
+              min={1}
+              max={2_147_483_647}
+              step={1}
+              required
+              autoFocus
+              disabled={busy}
+              value={allowanceEditor.value}
+              onValueChange={(value) => setAllowanceDraft({ ...allowanceEditor, value })}
+            />
+          </Field>
+          <div className="review-actions">
+            <Button type="submit" disabled={busy}>Save</Button>
+            <Button
+              disabled={busy}
+              onClick={() => {
+                setAllowanceDraft(null);
+                requestAnimationFrame(() => allowanceTrigger.current?.focus());
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
       {invitation.attendance && invitation.attendance !== "decline" && (
         <div className="response-detail">
           <p>

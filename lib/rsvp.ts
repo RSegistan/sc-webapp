@@ -1,9 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { asc, eq, type SQL } from "drizzle-orm";
+import { asc, count, eq, type SQL } from "drizzle-orm";
 import { getDb } from "./db";
 import { attendees, invitations, rsvps } from "./db/rsvp-schema";
 import { guestCanEdit, guestEventDetails } from "./event";
-import type { Attendance, GuestInvitation, HostInvitation, RsvpStatus, TicketPurchase } from "./rsvp-contract";
+import type { Attendance, GuestInvitation, HostInvitation, RsvpStatus, SetSeatAllowanceAction, TicketPurchase } from "./rsvp-contract";
 
 export class RsvpError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -208,5 +208,27 @@ export async function saveHostRsvp(id: string, rawInput: unknown, expectedRevisi
       throw new RsvpError("This RSVP changed while you were editing it. The current response has been reloaded.", 409);
     }
     await saveRsvp(tx, row, rawInput);
+  });
+}
+
+export async function setSeatAllowance(input: SetSeatAllowanceAction) {
+  if (!Number.isInteger(input.seatAllowance) || input.seatAllowance < 1 || input.seatAllowance > 2_147_483_647) {
+    throw new RsvpError("Enter a whole number of seats from 1 to 2,147,483,647.");
+  }
+  return getDb().transaction(async (tx) => {
+    const row = await lockInvitation(tx, eq(invitations.id, input.id), "Invitation not found.");
+    if (!Number.isInteger(input.editRevision) || input.editRevision < 0 || row.editRevision !== input.editRevision) {
+      throw new RsvpError("This invitation changed while you were editing it. Review the latest state before saving again.", 409);
+    }
+    const [headcount] = await tx.select({ value: count() }).from(attendees)
+      .innerJoin(rsvps, eq(attendees.rsvpId, rsvps.id))
+      .where(eq(rsvps.invitationId, row.id));
+    if (input.seatAllowance < headcount.value) {
+      throw new RsvpError("The seat allowance cannot be below the attending headcount. Edit the RSVP first.");
+    }
+    await tx.update(invitations).set({
+      seatAllowance: input.seatAllowance,
+      editRevision: row.editRevision + 1,
+    }).where(eq(invitations.id, row.id));
   });
 }
