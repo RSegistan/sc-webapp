@@ -31,6 +31,7 @@ export type HostInvitation = {
   status: RsvpStatus;
   attendance: Attendance | null;
   listVersion: number;
+  editRevision: number;
   attendees: {
     id: string;
     name: string;

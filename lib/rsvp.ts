@@ -50,7 +50,7 @@ function parseRsvp(input: unknown, seatAllowance: number, existing: Person[]): {
     if (prior) previous.delete(prior.id);
     const attendeeId = prior?.id ?? randomUUID();
 
-    if (attendance === "party") return { id: attendeeId, name, dietary: null, note: null };
+    if (attendance === "party") return { id: attendeeId, name, dietary: prior?.dietary ?? null, note: prior?.note ?? null };
     if (dietary === "keep") {
       if (!prior?.dietary) throw new RsvpError(`Answer the dietary question for ${name}.`);
       return prior;
@@ -86,9 +86,14 @@ function project(row: InvitationRow, people: Person[]): GuestInvitation {
 }
 
 export async function getGuestInvitation(currentToken: string): Promise<GuestInvitation | null> {
-  const rows = await invitationWithPeople().where(eq(invitations.token, currentToken)).orderBy(attendees.position);
-  if (!rows.length) return null;
-  return project(rows[0].invitation, rows.flatMap(({ person }) => person ? [person] : []));
+  return getDb().transaction(async (tx) => {
+    const [locked] = await tx.select({ id: invitations.id }).from(invitations).where(eq(invitations.token, currentToken)).for("share");
+    if (!locked) return null;
+    const rows = await tx.select({ invitation: invitations, person: personColumns }).from(invitations)
+      .leftJoin(rsvps, eq(rsvps.invitationId, invitations.id)).leftJoin(attendees, eq(attendees.rsvpId, rsvps.id))
+      .where(eq(invitations.id, locked.id)).orderBy(attendees.position);
+    return project(rows[0].invitation, rows.flatMap(({ person }) => person ? [person] : []));
+  });
 }
 
 async function lockInvitation(tx: Transaction, where: SQL, missingMessage: string) {
@@ -127,7 +132,7 @@ async function saveRsvp(tx: Transaction, row: InvitationRow, rawInput: unknown) 
 
   const reopened = row.status === "not-approved" && status === "pending";
   const listVersion = listChanged || reopened ? row.listVersion + 1 : row.listVersion;
-  const changes = { status, attendance, listVersion };
+  const changes = { status, attendance, listVersion, editRevision: row.editRevision + 1 };
   await tx.update(invitations).set(changes).where(eq(invitations.id, row.id));
   return { row: { ...row, ...changes }, people };
 }
@@ -148,16 +153,16 @@ export async function createInvitation(input: { label: string; seatAllowance: nu
     throw new RsvpError("Enter an invitation label and a whole number of seats greater than zero.");
   }
   const [row] = await getDb().insert(invitations).values({ label, token: newToken(), seatAllowance }).returning();
-  return { id: row.id, label, token: row.token, seatAllowance, attendance: null, status: "unanswered", listVersion: 0, attendees: [] };
+  return { id: row.id, label, token: row.token, seatAllowance, attendance: null, status: "unanswered", listVersion: 0, editRevision: 0, attendees: [] };
 }
 
 export async function listInvitations(): Promise<HostInvitation[]> {
   const rows = await invitationWithPeople().orderBy(asc(invitations.createdAt), invitations.id, attendees.position);
   const groups = new Map<string, HostInvitation>();
-  for (const { invitation: { id, label, token, seatAllowance, status, attendance, listVersion }, person } of rows) {
+  for (const { invitation: { id, label, token, seatAllowance, status, attendance, listVersion, editRevision }, person } of rows) {
     let invitation = groups.get(id);
     if (!invitation) {
-      invitation = { id, label, token, seatAllowance, status, attendance, listVersion, attendees: [] };
+      invitation = { id, label, token, seatAllowance, status, attendance, listVersion, editRevision, attendees: [] };
       groups.set(id, invitation);
     }
     if (person) invitation.attendees.push(person);
@@ -185,9 +190,12 @@ export async function reviewRsvp(id: string, input: { decision: "approve" | "rej
   });
 }
 
-export async function saveHostRsvp(id: string, rawInput: unknown) {
+export async function saveHostRsvp(id: string, rawInput: unknown, expectedRevision?: number) {
   return getDb().transaction(async (tx) => {
     const row = await lockInvitation(tx, eq(invitations.id, id), "Invitation not found.");
+    if (expectedRevision !== undefined && row.editRevision !== expectedRevision) {
+      throw new RsvpError("This RSVP changed while you were editing it. The current response has been reloaded.", 409);
+    }
     await saveRsvp(tx, row, rawInput);
   });
 }

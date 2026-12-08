@@ -64,6 +64,8 @@ test("host creates and rotates invitations, reviews current guests, and copies t
   await card.getByText("Edit or cancel RSVP").click();
   await card.getByRole("combobox", { name: "Attendance" }).selectOption("both");
   await card.getByRole("button", { name: "Save host changes" }).click();
+  const afterAttendanceEdit = (await (await page.request.get("/host/api")).json()).find((item: { label: string }) => item.label === "Rivera family");
+  expect(afterAttendanceEdit).toMatchObject({ attendance: "both", status: "confirmed" });
   await expect(summaryCounts.nth(0)).toHaveText(String(baselineDinner + 2));
   await expect(summaryCounts.nth(1)).toHaveText(String(baselineParty + 2));
   await expect(summaryCounts.nth(2)).toHaveText(String(baselineBoth + 2));
@@ -93,8 +95,8 @@ test("host creates and rotates invitations, reviews current guests, and copies t
   await expect(summaryCounts.nth(0)).toHaveText(String(baselineDinner));
   await expect(summaryCounts.nth(1)).toHaveText(String(baselineParty + 1));
   await page.getByRole("button", { name: "Copy summary" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(`New Year’s Eve dinner — ${baselineDinner} confirmed guest`);
   const updatedClipboard = await page.evaluate(() => navigator.clipboard.readText());
-  expect(updatedClipboard).toContain(`New Year’s Eve dinner — ${baselineDinner} confirmed guest`);
   expect(updatedClipboard).not.toContain("Ana Rivera");
 });
 
@@ -116,16 +118,46 @@ test("the catering copy includes changes made after the host opens the dashboard
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("Riley Guest: Updated sample note");
 });
 
-test("co-host can sign in and make a late host edit after guest changes close @closed", async ({ page }) => {
+test("co-host can make a late attendance edit to an existing approved RSVP after guest changes close @closed", async ({ page }) => {
   test.skip(process.env.E2E_CLOSED !== "1", "Run in the cutoff test environment.");
+  const invitation = await createInvitation({ label: "Approved late edit", seatAllowance: 1 });
+  await saveHostRsvp(invitation.id, { attendance: "dinner", attendees: [{ name: "Approved guest", dietary: "none" }] });
+  await reviewRsvp(invitation.id, { decision: "approve", listVersion: 1 });
   await signIn(page, process.env.E2E_COHOST_USERNAME!, process.env.E2E_COHOST_PASSWORD!);
-  await page.getByLabel("Invitation label").fill("Late changes");
-  await page.getByRole("button", { name: "Create invitation" }).click();
-  const card = page.locator("article.invitation-card").filter({ hasText: "Late changes" });
-  await expect(card).toContainText("Unanswered");
+  const card = page.locator("article.invitation-card").filter({ hasText: "Approved late edit" });
+  await expect(card).toContainText("Confirmed");
   await card.getByText("Edit or cancel RSVP").click();
-  await card.getByLabel("Guest 1 name").fill("Co-host addition");
+  await card.getByRole("combobox", { name: "Attendance" }).selectOption("party");
   await card.getByRole("button", { name: "Save host changes" }).click();
-  await expect(card).toContainText("Pending approval");
-  await expect(card).toContainText("Co-host addition");
+  await expect(card).toContainText("Confirmed");
+  await expect(card).toContainText("Approved guest");
+  await expect(page.getByRole("region", { name: "After-party only", exact: true })).toContainText("Approved guest");
+  await expect(page.getByRole("region", { name: "Dinner only", exact: true })).not.toContainText("Approved guest");
+});
+
+test("a stale host edit reloads the current RSVP instead of replacing it", async ({ page }) => {
+  const invitation = await createInvitation({ label: "Stale host edit", seatAllowance: 1 });
+  await signIn(page);
+  const card = page.locator("article.invitation-card").filter({ hasText: invitation.label });
+  await card.getByText("Edit or cancel RSVP").click();
+  await card.getByLabel("Guest 1 name").fill("Unsaved host name");
+  const changedElsewhere = await page.request.post("/host/api", { data: {
+    action: "save", id: invitation.id, editRevision: 0,
+    input: { attendance: "dinner", attendees: [{ name: "Current server name", dietary: "none" }] },
+  } });
+  expect(changedElsewhere.ok()).toBeTruthy();
+  await card.getByRole("button", { name: "Save host changes" }).click();
+  await expect(page.getByRole("status")).toContainText("changed while you were editing");
+  await expect(card).toContainText("Current server name");
+  await expect(card).not.toContainText("Unsaved host name");
+});
+
+test("host API validates JSON content and rejects foreign origins", async ({ page }) => {
+  await signIn(page);
+  const wrongType = await page.request.post("/host/api", { data: "{}", headers: { "content-type": "text/plain" } });
+  expect(wrongType.status()).toBe(415);
+  const foreignOrigin = await page.request.post("/host/api", { data: {}, headers: { origin: "https://attacker.example" } });
+  expect(foreignOrigin.status()).toBe(403);
+  const malformed = await page.request.post("/host/api", { data: { action: "create", label: 42, seatAllowance: "one" } });
+  expect(malformed.status()).toBe(400);
 });

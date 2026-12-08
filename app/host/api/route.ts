@@ -15,13 +15,24 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin) {
+    let allowedOrigin: string;
+    try { allowedOrigin = new URL(process.env.BETTER_AUTH_URL ?? "").origin; }
+    catch { return NextResponse.json({ error: "Request origin is not allowed." }, { status: 403, headers: { "Cache-Control": "no-store" } }); }
+    if (origin !== allowedOrigin) return NextResponse.json({ error: "Request origin is not allowed." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
   if (!await authorized()) return NextResponse.json({ error: "Sign in to manage invitations." }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
+  if (contentType !== "application/json") return NextResponse.json({ error: "Enter a valid request." }, { status: 415, headers: { "Cache-Control": "no-store" } });
   try {
-    const body: unknown = await request.json();
-    if (!body || typeof body !== "object") throw new RsvpError("Enter a valid request.");
+    let body: unknown;
+    try { body = await request.json(); } catch { throw new RsvpError("Enter a valid request."); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new RsvpError("Enter a valid request.");
     const data = body as Record<string, unknown>;
     if (data.action === "create") {
-      return NextResponse.json(await createInvitation({ label: data.label as string, seatAllowance: data.seatAllowance as number }), { headers: { "Cache-Control": "private, no-store" } });
+      if (typeof data.label !== "string" || typeof data.seatAllowance !== "number") throw new RsvpError("Enter an invitation label and a whole number of seats greater than zero.");
+      return NextResponse.json(await createInvitation({ label: data.label, seatAllowance: data.seatAllowance }), { headers: { "Cache-Control": "private, no-store" } });
     }
     if (typeof data.id !== "string") throw new RsvpError("Choose an invitation.");
     if (data.action === "replace-link") {
@@ -29,9 +40,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ token }, { headers: { "Cache-Control": "private, no-store" } });
     }
     if (data.action === "review") {
-      await reviewRsvp(data.id, { decision: data.decision as "approve" | "reject", listVersion: data.listVersion as number });
+      if ((data.decision !== "approve" && data.decision !== "reject") || typeof data.listVersion !== "number" || !Number.isInteger(data.listVersion) || data.listVersion < 0) throw new RsvpError("Choose a valid RSVP decision and reviewed guest list.");
+      await reviewRsvp(data.id, { decision: data.decision, listVersion: data.listVersion });
     } else if (data.action === "save") {
-      await saveHostRsvp(data.id, data.input);
+      if (typeof data.editRevision !== "number" || !Number.isInteger(data.editRevision) || data.editRevision < 0) throw new RsvpError("Reload this invitation before editing it.", 409);
+      await saveHostRsvp(data.id, data.input, data.editRevision);
     } else {
       throw new RsvpError("Choose a valid invitation action.");
     }
