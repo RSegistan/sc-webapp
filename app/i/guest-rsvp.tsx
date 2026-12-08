@@ -46,6 +46,11 @@ const statusCopy: Record<
   },
 };
 
+// Rows can only outnumber the allowance after a host lowers it while the form is open.
+function overAllowance(seatAllowance: number) {
+  return `This invitation now allows up to ${seatAllowance} ${seatAllowance === 1 ? "guest" : "guests"}. Remove guests from your list to continue.`;
+}
+
 function draftRow(key: string): GuestRow {
   return { key, name: "", dietary: "", note: "" };
 }
@@ -126,8 +131,11 @@ export function GuestRsvp({
           return;
         }
         // The host may have lowered the allowance while this page was open; keep the rows for correction.
-        if (typeof body?.seatAllowance === "number")
+        if (typeof body?.seatAllowance === "number") {
           setInvitation((current) => ({ ...current, seatAllowance: body.seatAllowance }));
+          setError(overAllowance(body.seatAllowance));
+          return;
+        }
         setError(
           typeof body?.error === "string"
             ? body.error
@@ -152,9 +160,7 @@ export function GuestRsvp({
     if (cleaned.some((row) => !row.name))
       return setError("Enter a full name for each guest.");
     if (cleaned.length > invitation.seatAllowance)
-      return setError(
-        `This invitation allows up to ${invitation.seatAllowance} guests.`,
-      );
+      return setError(overAllowance(invitation.seatAllowance));
     if (attendance !== "party" && cleaned.some((row) => !row.dietary))
       return setError("Answer the dietary question for each dinner guest.");
     if (
