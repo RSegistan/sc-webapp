@@ -33,16 +33,17 @@
 - The user accepted both round 3 recommendations with "Defaults".
 - The agreed behavior is captured in [spec.md](spec.md). No new glossary term or architectural trade-off requires a glossary change or ADR.
 - Ticket 01 is resolved by fast-forwarding `feat/01-host-seat-allowance-editor` (`726d9c7`) onto `host-seat-allowance-integration`. See [01](issues/01-host-seat-allowance-editor.md).
+- Ticket 02 is resolved by fast-forwarding `feat/02-guest-allowance-changes` onto `host-seat-allowance-integration` at `877f4bc`. See [02](issues/02-guest-allowance-changes.md).
 
 ## Fog
 
-- Repository exploration found no existing allowance-edit action or settled specification for one.
 - The user confirmed the spec by invoking implement-spec. No product questions remain.
+- Pre-existing `@closed` host-dashboard co-host late-edit failure is outside this feature's acceptance; reproduced at ticket-01 tip `2098bb7`.
 
 ## Implementation
 
-- Integration branch: `host-seat-allowance-integration`.
+- Integration branch: `host-seat-allowance-integration` at `877f4bc`.
 - Existing workspace changes preserved separately in baseline commit `fb42efa`.
-- [01: Host seat allowance editor](issues/01-host-seat-allowance-editor.md) is resolved on integration HEAD `726d9c7`.
-- [02: Guest allowance changes](issues/02-guest-allowance-changes.md) is claimed. It was unblocked when 01 resolved.
-- Each ticket uses test-driven development in a separate worktree, then merges into the integration branch. Review follows both tickets.
+- [01: Host seat allowance editor](issues/01-host-seat-allowance-editor.md) is resolved.
+- [02: Guest allowance changes](issues/02-guest-allowance-changes.md) is resolved.
+- Code review of implementation commits `1daddec..877f4bc` is next; then worktree cleanup.
