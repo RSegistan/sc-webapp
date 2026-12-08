@@ -1,6 +1,6 @@
 # Host dashboard withdraw UI
 
-Status: claimed
+Status: resolved
 Type: task
 Blocked by: 01
 
@@ -15,6 +15,10 @@ Hosts can withdraw from a live invitation card, switch to withdrawn/history, and
 ## Workflow
 
 Use the tdd skill. Confirm the assigned worktree is based on integration branch `host-withdraw-invitation-integration` after ticket 01 is merged; reset onto it if not. Merge that branch’s latest tip into your branch before reporting done. Commit implementation (and any thin UI tests). Record validation and commit SHAs in your report; parent resolves the ticket after merge.
+
+## Answer
+
+Merged `feat/02-host-dashboard-withdraw-ui` into `host-withdraw-invitation-integration` by fast-forward. Integration HEAD is `0dd5ff1` (`Expose withdraw, withdrawn history, and restore on the host dashboard.`). The change adds withdraw/restore controls and a withdrawn/history view on the host dashboard, plus thin UI coverage in `tests/host-dashboard.spec.ts`. The merge did not re-run those tests.
 
 ## Comments
 
