@@ -31,6 +31,7 @@ The [implementation spec](spec.md) collects the agreed behavior and acceptance c
 - [UI SDK setup](issues/08-ui-sdk-setup.md). Installed the packages and project skill in the Next.js starter and verified the production build.
 - [Persist private invitations and RSVPs](issues/09-rsvp-persistence.md). Transactional invitations, guest responses, and host reviews, with verified link revocation and dietary privacy.
 - [Set up host and co-host sign-in](issues/10-host-sign-in.md). Separate username accounts, verified host sessions, and closed public enrollment.
+- [Build the invitation and guest RSVP flow](issues/11-guest-invitation.md). Implemented the approved layout and verified the guest form at phone and desktop widths.
 
 ## Not yet specified
 

@@ -21,9 +21,9 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; min-height: 100vh; background: var(--invite-background); color: var(--type); }
-button, input, select, textarea { font: inherit; }
-button { color: inherit; }
-a { color: inherit; text-underline-offset: .22em; }
+.guest-page :is(button, input, select, textarea) { font: inherit; }
+.guest-page button { color: inherit; }
+.guest-page a { color: inherit; text-underline-offset: .22em; }
 :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
 ::selection { background: var(--primary-color); color: var(--accent-text); }
 
@@ -57,16 +57,17 @@ a { color: inherit; text-underline-offset: .22em; }
 .summary p { margin: 0; font-size: .9rem; }
 .summary strong { color: var(--accent-text); }
 .summary-guests { display: grid; gap: .15rem; overflow-wrap: anywhere; padding-top: .6rem; border-top: 1px solid var(--divider); }
-fieldset { min-width: 0; margin: 1rem 0 0; padding: 0; border: 0; }
-legend, label { font-size: .88rem; font-weight: 650; }
-legend { margin-bottom: .45rem; }
+.guest-page fieldset { min-width: 0; margin: 1rem 0 0; padding: 0; border: 0; }
+.guest-page .rsvp-fields { margin: 0; }
+.guest-page :is(legend, label) { font-size: .88rem; font-weight: 650; }
+.guest-page legend { margin-bottom: .45rem; }
 .choices { display: grid; gap: .45rem; }
 .choices label { display: flex; min-height: 44px; align-items: center; gap: .45rem; padding: .45rem .75rem; border: 1px solid var(--edge); border-radius: 8px; }
 .choices label:has(input:checked) { border-color: var(--primary-edge); background: var(--selected-surface); }
-input[type="radio"] { margin: 0; accent-color: var(--accent-text); }
-input:not([type="radio"]), select, textarea { display: block; width: 100%; min-height: 44px; margin-top: .3rem; padding: .55rem .7rem; border: 1px solid var(--edge); border-radius: 8px; background: #000; color: var(--type); caret-color: var(--accent-text); font-size: 1rem; }
-input::placeholder { color: var(--accent-text); }
-textarea { resize: vertical; }
+.guest-page input[type="radio"] { margin: 0; accent-color: var(--accent-text); }
+.guest-page :is(input:not([type="radio"]), select, textarea) { display: block; width: 100%; min-height: 44px; margin-top: .3rem; padding: .55rem .7rem; border: 1px solid var(--edge); border-radius: 8px; background: #000; color: var(--type); caret-color: var(--accent-text); font-size: 1rem; }
+.guest-page input::placeholder { color: var(--accent-text); }
+.guest-page textarea { resize: vertical; }
 .person { display: grid; gap: .65rem; margin-top: 1rem; }
 .person + .person { padding-top: 1rem; border-top: 1px solid var(--divider); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .75rem; margin-top: .85rem; }
@@ -83,6 +84,7 @@ button:disabled { cursor: default; opacity: .5; }
 .unavailable h1 { font-size: clamp(3rem, 9vw, 4.5rem); }
 .unavailable p { margin: 0; }
 
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 @media (max-width: 27.99rem) {
   .form-actions > .primary { width: 100%; }
   .form-actions > .quiet-action { padding-inline: 0; }
