@@ -26,14 +26,14 @@ export async function GET(request: Request) {
       { error: "Sign in to manage invitations." },
       { status: 401, headers: { "Cache-Control": "no-store" } },
     );
-  const include = new URL(request.url).searchParams.get("include");
-  if (include !== null && include !== "withdrawn")
+  const view = new URL(request.url).searchParams.get("view");
+  if (view !== null && view !== "withdrawn")
     return NextResponse.json(
       { error: "Choose a valid invitation list." },
       { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   return NextResponse.json(
-    await listInvitations(include === "withdrawn" ? { include: "withdrawn" } : undefined),
+    await listInvitations(view === "withdrawn" ? { view: "withdrawn" } : undefined),
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }

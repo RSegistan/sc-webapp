@@ -197,8 +197,10 @@ test("host can withdraw an invitation, find it in withdrawn history, and restore
   await expect(page.getByRole("region", { name: "Dinner only", exact: true })).not.toContainText("Withdrawn Guest");
 
   await page.getByRole("radio", { name: "Withdrawn" }).click();
+  await expect(page.getByRole("heading", { name: "Create a private link" })).toBeVisible();
   const withdrawn = page.locator("article.invitation-card").filter({ hasText: "Withdraw dashboard fixture" });
   await expect(withdrawn).toBeVisible();
+  await expect(withdrawn).toContainText("Withdrawn");
   await expect(withdrawn.getByRole("button", { name: "Restore" })).toBeVisible();
   await expect(withdrawn.getByRole("button", { name: "Replace link" })).toHaveCount(0);
   await expect(withdrawn.getByRole("button", { name: "Edit seat allowance" })).toHaveCount(0);

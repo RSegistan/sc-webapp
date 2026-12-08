@@ -24,7 +24,8 @@ async function liveList(request: APIRequestContext): Promise<HostInvitation[]> {
 }
 
 async function withdrawnList(request: APIRequestContext): Promise<HostInvitation[]> {
-  return (await request.get("/host/api?include=withdrawn")).json();
+  // `view=withdrawn` is withdrawn-only (not additive include of live + withdrawn).
+  return (await request.get("/host/api?view=withdrawn")).json();
 }
 
 function withdraw(request: APIRequestContext, id: string) {
@@ -93,7 +94,7 @@ for (const status of ["pending", "confirmed", "declined", "not-approved"] as con
   });
 }
 
-test("default list omits withdrawn invitations and include=withdrawn returns them", async ({ request }) => {
+test("default list omits withdrawn invitations and view=withdrawn returns only them", async ({ request }) => {
   await signIn(request);
   const live = await createInvitation({ label: "Stays live", seatAllowance: 1 });
   const retired = await createInvitation({ label: "Goes withdrawn", seatAllowance: 1 });
@@ -110,6 +111,9 @@ test("default list omits withdrawn invitations and include=withdrawn returns the
   const withdrawn = history.find((item) => item.id === retired.id)!;
   expect(typeof withdrawn.withdrawnAt).toBe("string");
   expect(Number.isNaN(Date.parse(withdrawn.withdrawnAt!))).toBe(false);
+
+  const badView = await request.get("/host/api?view=live-and-withdrawn");
+  expect(badView.status()).toBe(400);
 });
 
 test("restore returns the same token and prior confirmed catering participation to the live list", async ({ request }) => {
@@ -153,21 +157,6 @@ test("host mutations are rejected while withdrawn and replace-link works again a
   expect(token).not.toBe(created.token);
   expect((await request.get(`/api/invitations/${created.token}`)).status()).toBe(404);
   expect((await request.get(`/api/invitations/${token}`)).status()).toBe(200);
-});
-
-test("guest submit after withdraw does not change the stored RSVP", async ({ request }) => {
-  await signIn(request);
-  const created = await prepare("confirmed", "Guest write blocked");
-  const before = (await liveList(request)).find((item) => item.id === created.id)!;
-  expect((await withdraw(request, created.id)).status()).toBe(200);
-
-  const rejected = await request.post(`/api/invitations/${created.token}`, {
-    data: { attendance: "party", ticketPurchase: "guest", attendees: [{ name: "Changed", dietary: "none" }] },
-  });
-  expect(rejected.status()).toBe(404);
-
-  expect((await restore(request, created.id)).status()).toBe(200);
-  expect(await liveList(request).then((list) => list.find((item) => item.id === created.id))).toEqual(before);
 });
 
 test("an old rotated token stays unavailable after withdrawal", async ({ request }) => {
@@ -238,7 +227,24 @@ test("invalid withdraw and restore payloads leave invitation state unchanged", a
   expect(await liveList(request).then((list) => list.find((item) => item.id === created.id))).toMatchObject({ id: created.id });
 });
 
-test("concurrent withdraw and guest submit ends withdrawn with no successful guest write", async ({ request }) => {
+test("when withdraw commits first, guest submit fails as unavailable without writing", async ({ request }) => {
+  await signIn(request);
+  const created = await prepare("confirmed", "Withdraw wins first");
+  const before = (await liveList(request)).find((item) => item.id === created.id)!;
+  expect((await withdraw(request, created.id)).status()).toBe(200);
+
+  const guestResult = await request.post(`/api/invitations/${created.token}`, {
+    data: { attendance: "party", ticketPurchase: "guest", attendees: [{ name: "Too Late", dietary: "none" }] },
+  });
+  expect(guestResult.status()).toBe(404);
+  expect(await guestResult.text()).not.toContain("Sample Venue");
+  expect((await request.get(`/api/invitations/${created.token}`)).status()).toBe(404);
+
+  expect((await restore(request, created.id)).status()).toBe(200);
+  expect((await liveList(request)).find((item) => item.id === created.id)).toEqual(before);
+});
+
+test("concurrent withdraw and guest submit ends withdrawn with no successful guest write after withdrawal", async ({ request }) => {
   await signIn(request);
   const created = await prepare("confirmed", "Concurrent withdraw");
   const before = (await liveList(request)).find((item) => item.id === created.id)!;
@@ -250,14 +256,46 @@ test("concurrent withdraw and guest submit ends withdrawn with no successful gue
   ]);
   expect(hostResult.status()).toBe(200);
   expect([200, 404]).toContain(guestResult.status());
-  if (guestResult.status() === 200) {
-    // Guest won the race before withdraw locked; withdraw still retires access afterward.
-    expect((await request.get(`/api/invitations/${created.token}`)).status()).toBe(404);
-  } else {
-    expect(guestResult.status()).toBe(404);
+  // Withdrawal always wins the live set: guest access is unavailable afterward.
+  expect((await liveList(request)).find((item) => item.id === created.id)).toBeUndefined();
+  expect((await request.get(`/api/invitations/${created.token}`)).status()).toBe(404);
+  if (guestResult.status() === 404) {
+    expect(await guestResult.text()).not.toContain("Sample Venue");
   }
+
   expect((await restore(request, created.id)).status()).toBe(200);
   const after = (await liveList(request)).find((item) => item.id === created.id)!;
-  if (guestResult.status() === 404) expect(after).toEqual(before);
-  else expect(after.status).toBe("pending");
+  if (guestResult.status() === 404) {
+    // Withdraw acquired the lock first: guest write never landed.
+    expect(after).toEqual(before);
+  } else {
+    // Guest acquired the lock first; that write landed before withdrawal, not after.
+    expect(after.status).toBe("pending");
+  }
+});
+
+test("guest access returns only after restore succeeds", async ({ request }) => {
+  await signIn(request);
+  const created = await prepare("confirmed", "Restore then guest");
+  expect((await withdraw(request, created.id)).status()).toBe(200);
+  expect((await request.get(`/api/invitations/${created.token}`)).status()).toBe(404);
+
+  const [restoreResult, guestDuringRestore] = await Promise.all([
+    restore(request, created.id),
+    request.get(`/api/invitations/${created.token}`),
+  ]);
+  expect(restoreResult.status()).toBe(200);
+  expect([200, 404]).toContain(guestDuringRestore.status());
+  if (guestDuringRestore.status() === 404) {
+    expect(await guestDuringRestore.text()).not.toContain("Sample Venue");
+  }
+
+  const guestAfter = await request.get(`/api/invitations/${created.token}`);
+  expect(guestAfter.status()).toBe(200);
+  expect(await guestAfter.json()).toMatchObject({ status: "confirmed", attendance: "dinner" });
+
+  const guestWrite = await request.post(`/api/invitations/${created.token}`, {
+    data: { attendance: "party", ticketPurchase: "guest", attendees: [{ name: "Alex", dietary: "none" }] },
+  });
+  expect(guestWrite.status()).toBe(200);
 });

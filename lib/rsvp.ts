@@ -188,8 +188,9 @@ function hostWithdrawnAt(value: Date | null): string | null {
   return value ? value.toISOString() : null;
 }
 
-export async function listInvitations(options?: { include?: "withdrawn" }): Promise<HostInvitation[]> {
-  const filter = options?.include === "withdrawn" ? isNotNull(invitations.withdrawnAt) : isNull(invitations.withdrawnAt);
+export async function listInvitations(options?: { view?: "withdrawn" }): Promise<HostInvitation[]> {
+  // `view: "withdrawn"` is withdrawn-only; default (and any other call) is live-only.
+  const filter = options?.view === "withdrawn" ? isNotNull(invitations.withdrawnAt) : isNull(invitations.withdrawnAt);
   const rows = await invitationWithPeople(getDb()).where(filter).orderBy(asc(invitations.createdAt), invitations.id, attendees.position);
   const groups = new Map<string, HostInvitation>();
   for (const { invitation: { id, label, token, seatAllowance, status, attendance, ticketPurchase, listVersion, editRevision, withdrawnAt }, person } of rows) {

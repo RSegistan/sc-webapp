@@ -74,8 +74,9 @@ export function HostDashboard({
     };
   }, []);
 
-  async function readInvitations(include?: "withdrawn"): Promise<HostInvitation[]> {
-    const path = include === "withdrawn" ? "/host/api?include=withdrawn" : "/host/api";
+  async function readInvitations(view?: "withdrawn"): Promise<HostInvitation[]> {
+    // `view=withdrawn` is withdrawn-only, not an additive include with live invitations.
+    const path = view === "withdrawn" ? "/host/api?view=withdrawn" : "/host/api";
     const response = await fetch(path, { cache: "no-store" });
     if (response.status === 401) router.replace("/host/sign-in");
     if (!response.ok)
@@ -275,39 +276,37 @@ export function HostDashboard({
           <AttendanceRegion name="Both" people={both} />
         </div>
       </section>
-      {!withdrawnView && (
-        <section className="invitation-create">
-          <div>
-            <h2>Create a private link</h2>
-          </div>
-          <form onSubmit={create}>
-            <label>
-              Invitation label
-              <input
-                value={label}
-                onChange={(event) => setLabel(event.target.value)}
-                required
-                maxLength={120}
-                placeholder="The Rivera family"
-              />
-            </label>
-            <label>
-              Seats
-              <input
-                type="number"
-                min="1"
-                step="1"
-                value={seats}
-                onChange={(event) => setSeats(event.target.value)}
-                required
-              />
-            </label>
-            <Button type="submit" disabled={busy}>
-              Create invitation
-            </Button>
-          </form>
-        </section>
-      )}
+      <section className="invitation-create">
+        <div>
+          <h2>Create a private link</h2>
+        </div>
+        <form onSubmit={create}>
+          <label>
+            Invitation label
+            <input
+              value={label}
+              onChange={(event) => setLabel(event.target.value)}
+              required
+              maxLength={120}
+              placeholder="The Rivera family"
+            />
+          </label>
+          <label>
+            Seats
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value={seats}
+              onChange={(event) => setSeats(event.target.value)}
+              required
+            />
+          </label>
+          <Button type="submit" disabled={busy}>
+            Create invitation
+          </Button>
+        </form>
+      </section>
       {message && (
         <p className="dashboard-message" role="status">
           {message}
@@ -350,7 +349,6 @@ export function HostDashboard({
               invitation={invitation}
               origin={origin}
               busy={busy}
-              withdrawn={withdrawnView}
               mutate={mutate}
               copyText={copyText}
               loadInvitation={loadInvitation}
@@ -401,19 +399,18 @@ function InvitationCard({
   invitation,
   origin,
   busy,
-  withdrawn,
   mutate,
   copyText,
   loadInvitation,
 }: {
   invitation: HostInvitation;
   busy: boolean;
-  withdrawn: boolean;
   origin: string;
   mutate: (payload: Record<string, unknown>) => Promise<unknown>;
   copyText: (text: string, success: string) => Promise<void>;
   loadInvitation: (id: string) => Promise<HostInvitation | null>;
 }) {
+  const withdrawn = invitation.withdrawnAt !== null;
   const [guests, setGuests] = useState<GuestDraft[]>(() =>
     draftGuests(invitation),
   );
