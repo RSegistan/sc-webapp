@@ -1,6 +1,6 @@
 # Host seat allowance editor
 
-Status: claimed
+Status: resolved
 Type: task
 Blocked by: none
 
@@ -15,6 +15,10 @@ Cover spec examples 1 through 4, 6, and 7 through meaningful API and UI tests. V
 ## Workflow
 
 Use the tdd skill. Confirm the assigned worktree includes integration branch `host-seat-allowance-integration` before work. Merge its latest tip into your branch before reporting done. Commit implementation and tests. Record validation and commit in your report; parent resolves the ticket after merge.
+
+## Answer
+
+Merged `feat/01-host-seat-allowance-editor` into `host-seat-allowance-integration` by fast-forward. Integration HEAD is `726d9c7` (`Add host seat allowance editor with revision-safe concurrent writes.`). The change adds the host allowance action, invitation-card editor, and `tests/seat-allowance.spec.ts`. The merge did not re-run those tests.
 
 ## Comments
 

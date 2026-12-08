@@ -1,6 +1,6 @@
 # Preserve guest input when the seat allowance changes
 
-Status: ready-for-agent
+Status: claimed
 Type: task
 Blocked by: 01
 

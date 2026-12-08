@@ -32,6 +32,7 @@
 - Round 3: guest submissions check the latest allowance. If the submitted list exceeds it, show the updated limit, preserve entered names, and ask the guest to adjust. Never remove people automatically.
 - The user accepted both round 3 recommendations with "Defaults".
 - The agreed behavior is captured in [spec.md](spec.md). No new glossary term or architectural trade-off requires a glossary change or ADR.
+- Ticket 01 is resolved by fast-forwarding `feat/01-host-seat-allowance-editor` (`726d9c7`) onto `host-seat-allowance-integration`. See [01](issues/01-host-seat-allowance-editor.md).
 
 ## Fog
 
@@ -42,6 +43,6 @@
 
 - Integration branch: `host-seat-allowance-integration`.
 - Existing workspace changes preserved separately in baseline commit `fb42efa`.
-- [01: Host seat allowance editor](issues/01-host-seat-allowance-editor.md) is ready to implement.
-- [02: Guest allowance changes](issues/02-guest-allowance-changes.md) depends on 01.
+- [01: Host seat allowance editor](issues/01-host-seat-allowance-editor.md) is resolved on integration HEAD `726d9c7`.
+- [02: Guest allowance changes](issues/02-guest-allowance-changes.md) is claimed. It was unblocked when 01 resolved.
 - Each ticket uses test-driven development in a separate worktree, then merges into the integration branch. Review follows both tickets.
