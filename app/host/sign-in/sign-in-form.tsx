@@ -21,7 +21,9 @@ export function SignInForm() {
         body: JSON.stringify({ username: form.get("username"), password: form.get("password") }),
       });
       if (!response.ok) {
-        setError("That username or password didn’t work. Try again.");
+        if (response.status === 429) setError("Too many sign-in attempts. Try again in a minute.");
+        else if (response.status >= 500) setError("Sign-in is unavailable right now. Try again shortly.");
+        else setError("That username or password didn’t work. Try again.");
         return;
       }
       router.replace("/host");
