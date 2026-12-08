@@ -24,5 +24,5 @@ The [spec](spec.md) owns product behavior. The integration branch is `nye-2026-i
 
 ## UI ownership
 
-- Guest ticket owns `app/i/`, the unprivileged entry page, invite-specific assets, root styling, and typography. Keep the UI SDK CSS imports at the top of `app/globals.css`.
+- Guest ticket owns `app/i/`, the unprivileged entry page, invite-specific assets, root styling, and typography. Keep the UI SDK CSS imports at the top of `app/globals.css`. `app/fonts/` contains the exact approved prototype's WOFF2 font files and licenses for `next/font/local`.
 - Dashboard ticket owns `app/host/page.tsx`, private dashboard components and write endpoints/actions, and dashboard-specific styles. Route unauthenticated users to `/host/sign-in`. Reuse shared type names. Build the summary and attendance counts from the same confirmed-only selection.
