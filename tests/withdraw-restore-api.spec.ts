@@ -102,10 +102,14 @@ test("default list omits withdrawn invitations and include=withdrawn returns the
   const defaults = await liveList(request);
   expect(defaults.map((item) => item.id)).toContain(live.id);
   expect(defaults.map((item) => item.id)).not.toContain(retired.id);
+  expect(defaults.find((item) => item.id === live.id)?.withdrawnAt).toBeNull();
 
   const history = await withdrawnList(request);
   expect(history.map((item) => item.id)).toContain(retired.id);
   expect(history.map((item) => item.id)).not.toContain(live.id);
+  const withdrawn = history.find((item) => item.id === retired.id)!;
+  expect(typeof withdrawn.withdrawnAt).toBe("string");
+  expect(Number.isNaN(Date.parse(withdrawn.withdrawnAt!))).toBe(false);
 });
 
 test("restore returns the same token and prior confirmed catering participation to the live list", async ({ request }) => {

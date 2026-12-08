@@ -169,17 +169,45 @@ export async function createInvitation(input: { label: string; seatAllowance: nu
     throw new RsvpError("Enter an invitation label and a whole number of seats greater than zero.");
   }
   const [row] = await getDb().insert(invitations).values({ label, token: newToken(), seatAllowance }).returning();
-  return { id: row.id, label, token: row.token, seatAllowance, attendance: null, ticketPurchase: null, status: "unanswered", listVersion: 0, editRevision: 0, attendees: [] };
+  return {
+    id: row.id,
+    label,
+    token: row.token,
+    seatAllowance,
+    attendance: null,
+    ticketPurchase: null,
+    status: "unanswered",
+    listVersion: 0,
+    editRevision: 0,
+    withdrawnAt: null,
+    attendees: [],
+  };
+}
+
+function hostWithdrawnAt(value: Date | null): string | null {
+  return value ? value.toISOString() : null;
 }
 
 export async function listInvitations(options?: { include?: "withdrawn" }): Promise<HostInvitation[]> {
   const filter = options?.include === "withdrawn" ? isNotNull(invitations.withdrawnAt) : isNull(invitations.withdrawnAt);
   const rows = await invitationWithPeople(getDb()).where(filter).orderBy(asc(invitations.createdAt), invitations.id, attendees.position);
   const groups = new Map<string, HostInvitation>();
-  for (const { invitation: { id, label, token, seatAllowance, status, attendance, ticketPurchase, listVersion, editRevision }, person } of rows) {
+  for (const { invitation: { id, label, token, seatAllowance, status, attendance, ticketPurchase, listVersion, editRevision, withdrawnAt }, person } of rows) {
     let invitation = groups.get(id);
     if (!invitation) {
-      invitation = { id, label, token, seatAllowance, status, attendance, ticketPurchase, listVersion, editRevision, attendees: [] };
+      invitation = {
+        id,
+        label,
+        token,
+        seatAllowance,
+        status,
+        attendance,
+        ticketPurchase,
+        listVersion,
+        editRevision,
+        withdrawnAt: hostWithdrawnAt(withdrawnAt),
+        attendees: [],
+      };
       groups.set(id, invitation);
     }
     if (person) invitation.attendees.push(person);
