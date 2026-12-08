@@ -6,10 +6,12 @@ import {
   createInvitation,
   listInvitations,
   replaceInvitationLink,
+  restoreInvitation,
   reviewRsvp,
   RsvpError,
   saveHostRsvp,
   setSeatAllowance,
+  withdrawInvitation,
 } from "@/lib/rsvp";
 
 export const dynamic = "force-dynamic";
@@ -18,15 +20,22 @@ async function authorized() {
   return Boolean(await getHostSession(await headers()));
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   if (!(await authorized()))
     return NextResponse.json(
       { error: "Sign in to manage invitations." },
       { status: 401, headers: { "Cache-Control": "no-store" } },
     );
-  return NextResponse.json(await listInvitations(), {
-    headers: { "Cache-Control": "private, no-store" },
-  });
+  const include = new URL(request.url).searchParams.get("include");
+  if (include !== null && include !== "withdrawn")
+    return NextResponse.json(
+      { error: "Choose a valid invitation list." },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
+  return NextResponse.json(
+    await listInvitations(include === "withdrawn" ? { include: "withdrawn" } : undefined),
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
 }
 
 export async function POST(request: Request) {
@@ -101,7 +110,11 @@ export async function POST(request: Request) {
         { headers: { "Cache-Control": "private, no-store" } },
       );
     }
-    if (data.action === "review") {
+    if (data.action === "withdraw") {
+      await withdrawInvitation(data.id);
+    } else if (data.action === "restore") {
+      await restoreInvitation(data.id);
+    } else if (data.action === "review") {
       if (
         (data.decision !== "approve" && data.decision !== "reject") ||
         typeof data.listVersion !== "number" ||
