@@ -38,7 +38,7 @@ The test runner injects an RSVP clock before the cutoff by default. The `@closed
 ## Release to Vercel
 
 1. Use separate Neon databases or projects for production and for development and preview. Configure sample venue values in preview. Omit `DATABASE_DRIVER` in Vercel to use the Neon WebSocket driver.
-2. Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` for each Vercel environment. Set the auth URL to that environment's HTTPS origin. If the app uses a pooled URL, set `DIRECT_DATABASE_URL` in the environment that runs migrations.
+2. Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` for each Vercel environment. Set the auth URL to that environment's HTTPS origin. If the app uses a pooled URL, set `DATABASE_URL_DIRECT` in the environment that runs migrations.
 3. Generate a migration with `npm run db:generate` when the schema changes. Review the SQL in `drizzle/` and verify it against isolated data. Apply the reviewed migration to the target database with `npm run db:migrate` as a release step.
 4. Provision each host and co-host in the target database and deploy the Next.js app on Vercel's Node.js runtime. Verify host sign-in and a sample invitation in preview before sharing production links.
 

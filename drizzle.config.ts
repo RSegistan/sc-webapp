@@ -4,7 +4,7 @@ import { defineConfig } from "drizzle-kit";
 
 if (existsSync(".env.local")) loadEnvFile(".env.local");
 
-const connectionString = process.env.DIRECT_DATABASE_URL ?? process.env.DATABASE_URL;
+const connectionString = process.env.DATABASE_URL_DIRECT ?? process.env.DATABASE_URL;
 
 export default defineConfig({
   dialect: "postgresql",
