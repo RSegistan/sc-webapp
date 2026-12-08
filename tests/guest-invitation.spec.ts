@@ -13,6 +13,8 @@ test("guest can recover from invalid input, submit dinner, and edit attendance w
   await expect(page.getByRole("heading", { name: "New Year's Eve" })).toBeVisible();
   await expect(page.getByText("Sample Venue, Suite 4")).toBeVisible();
   await expect(page.getByText("This invitation covers 2 guests.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open map" })).toHaveAttribute("href", "https://example.com/sample-directions");
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   await page.getByRole("link", { name: "RSVP" }).focus();
   await page.keyboard.press("Enter");
@@ -61,14 +63,22 @@ test("guest can submit a party-only response, add a guest, and cancel the whole 
   await expect(page.getByText("Pending approval")).toBeVisible();
   await page.getByRole("button", { name: "Cancel RSVP" }).click();
   await expect(page.getByText("Cancel for everyone on this invitation?")).toBeVisible();
+  await page.route(`**/api/invitations/${created.token}`, (route) => route.fulfill({
+    status: 503, json: { error: "Unable to save your RSVP. Try again." },
+  }), { times: 1 });
+  await page.getByRole("button", { name: "Cancel for everyone" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Unable to save your RSVP. Try again.");
+  await expect(page.getByText("Pending approval")).toBeVisible();
   await page.getByRole("button", { name: "Cancel for everyone" }).click();
   await expect(page.getByText("Declined")).toBeVisible();
 });
 
 test("invalid links show no event details", async ({ page }) => {
-  await page.goto("/i/not-a-valid-invitation");
+  const response = await page.goto("/i/not-a-valid-invitation");
+  expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Invitation unavailable" })).toBeVisible();
-  await expect(page.getByText("P.H. Chaquira Plaza")).toHaveCount(0);
+  await expect(page.getByText("Sample Venue, Suite 4")).toHaveCount(0);
+  await expect(page.getByText("P.H. Chaquira Plaza", { exact: false })).toHaveCount(0);
 });
 
 test("closed invitations show the saved response without edit controls @closed", async ({ page }) => {

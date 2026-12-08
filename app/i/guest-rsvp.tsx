@@ -1,68 +1,72 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import type { Attendance, AttendeeInput, GuestInvitation, RsvpInput } from "@/lib/rsvp-contract";
+import { useRef, useState, type FormEvent } from "react";
+import type { Attending, AttendeeInput, GuestInvitation, RsvpInput } from "@/lib/rsvp-contract";
 
-type GuestRow = { id?: string; name: string; dietary: AttendeeInput["dietary"] | ""; hasDietaryAnswer: boolean; note: string };
+type GuestRow = {
+  key: string;
+  saved?: GuestInvitation["attendees"][number];
+  name: string;
+  dietary: NonNullable<AttendeeInput["dietary"]> | "";
+  note: string;
+};
 
-const attendanceLabels: Record<Exclude<Attendance, "decline">, string> = {
+const attendanceLabels: Record<Attending, string> = {
   dinner: "Dinner only",
   party: "After-party only",
   both: "Dinner and after-party",
 };
 
 const statusCopy: Record<GuestInvitation["status"], { title: string; detail: string }> = {
-  unanswered: { title: "RSVP", detail: "" },
+  unanswered: { title: "No response received", detail: "" },
   pending: { title: "Pending approval", detail: "The host will review your RSVP." },
   confirmed: { title: "Confirmed", detail: "The host has approved your guest list." },
   declined: { title: "Declined", detail: "Your group is down as unable to attend." },
   "not-approved": { title: "Not approved", detail: "You can revise your RSVP before the deadline." },
 };
 
+function draftRow(key: string): GuestRow {
+  return { key, name: "", dietary: "", note: "" };
+}
+
 function initialRows(invitation: GuestInvitation): GuestRow[] {
-  if (!invitation.attendees.length) return [{ name: "", dietary: "", hasDietaryAnswer: false, note: "" }];
+  if (!invitation.attendees.length) return [draftRow("draft-0")];
   return invitation.attendees.map((attendee) => ({
-    id: attendee.id,
+    key: attendee.id,
+    saved: attendee,
     name: attendee.name,
     dietary: attendee.hasDietaryAnswer ? "keep" : "",
-    hasDietaryAnswer: attendee.hasDietaryAnswer,
     note: "",
   }));
 }
 
 export function GuestRsvp({ invitation: initialInvitation, token }: { invitation: GuestInvitation; token: string }) {
   const [invitation, setInvitation] = useState(initialInvitation);
-  const [attendance, setAttendance] = useState<Attendance | "">(initialInvitation.attendance ?? "");
-  const [rows, setRows] = useState(initialRows(initialInvitation));
+  const [attendance, setAttendance] = useState<Attending | "">("");
+  const [rows, setRows] = useState(() => initialRows(initialInvitation));
   const [editing, setEditing] = useState(initialInvitation.status === "unanswered");
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [focusHeading, setFocusHeading] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const nextDraft = useRef(1);
   const summary = !invitation.canEdit ? "closed" : editing ? "form" : "response";
 
-  function focusRsvp() {
-    setFocusHeading(true);
-    window.setTimeout(() => document.getElementById("rsvp-title")?.focus(), 0);
-  }
-
   function beginEdit() {
-    setAttendance(invitation.attendance ?? "");
+    setAttendance(invitation.attendance === "decline" ? "" : invitation.attendance ?? "");
     setRows(initialRows(invitation));
     setError("");
     setConfirmCancel(false);
     setEditing(true);
-    focusRsvp();
+    heading.current?.focus();
   }
 
   function showResponse(next: GuestInvitation) {
     setInvitation(next);
-    setAttendance(next.attendance ?? "");
-    setRows(initialRows(next));
     setEditing(false);
     setConfirmCancel(false);
     setError("");
-    focusRsvp();
+    heading.current?.focus();
   }
 
   async function save(input: RsvpInput) {
@@ -75,11 +79,20 @@ export function GuestRsvp({ invitation: initialInvitation, token }: { invitation
         body: JSON.stringify(input),
         cache: "no-store",
       });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || "Unable to save your RSVP.");
-      showResponse(body as GuestInvitation);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to save your RSVP.");
+      if (response.status === 403) {
+        setInvitation((current) => ({ ...current, canEdit: false }));
+        setConfirmCancel(false);
+        heading.current?.focus();
+        return;
+      }
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        setError(typeof body?.error === "string" ? body.error : "Unable to save your RSVP. Try again.");
+        return;
+      }
+      showResponse(await response.json());
+    } catch {
+      setError("Unable to save your RSVP. Try again.");
     } finally {
       setBusy(false);
     }
@@ -88,28 +101,31 @@ export function GuestRsvp({ invitation: initialInvitation, token }: { invitation
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!attendance) return setError("Choose what your group will attend.");
-    if (attendance === "decline") return void save({ attendance: "decline", attendees: [] });
     const cleaned = rows.map((row) => ({ ...row, name: row.name.trim() }));
     if (cleaned.some((row) => !row.name)) return setError("Enter a full name for each guest.");
     if (cleaned.length > invitation.seatAllowance) return setError(`This invitation allows up to ${invitation.seatAllowance} guests.`);
     if (attendance !== "party" && cleaned.some((row) => !row.dietary)) return setError("Answer the dietary question for each dinner guest.");
     if (attendance !== "party" && cleaned.some((row) => row.dietary === "restriction" && !row.note.trim())) return setError("Enter the dietary details for each restriction or allergy.");
-    const attendees: AttendeeInput[] = cleaned.map(({ id, name, dietary, hasDietaryAnswer, note }) => ({
-      ...(id ? { id } : {}), name,
-      ...(attendance === "party"
-        ? hasDietaryAnswer && id ? { dietary: "keep" as const } : {}
-        : { dietary: dietary as AttendeeInput["dietary"] }),
+    const attendees: AttendeeInput[] = cleaned.map(({ saved, name, dietary, note }) => ({
+      id: saved?.id,
+      name,
+      dietary: attendance === "party" ? undefined : dietary || undefined,
       ...(dietary === "restriction" && attendance !== "party" ? { note: note.trim() } : {}),
     }));
     void save({ attendance, attendees });
   }
 
   function decline() {
-    setAttendance("decline");
     void save({ attendance: "decline", attendees: [] });
   }
 
+  function addGuest() {
+    const draft = draftRow(`draft-${nextDraft.current++}`);
+    setRows((current) => [...current, draft]);
+  }
+
   const responseStatus = statusCopy[invitation.status];
+  const responseAttendance = invitation.attendance === "decline" ? null : invitation.attendance;
 
   return (
     <main className="guest-page">
@@ -148,7 +164,7 @@ export function GuestRsvp({ invitation: initialInvitation, token }: { invitation
 
         <section id="rsvp" className="response" aria-labelledby="rsvp-title">
           <div className="response-head">
-            <h2 id="rsvp-title" tabIndex={focusHeading ? -1 : undefined}>RSVP</h2>
+            <h2 id="rsvp-title" ref={heading} tabIndex={-1}>RSVP</h2>
             <p>This invitation covers <strong>{invitation.seatAllowance} {invitation.seatAllowance === 1 ? "guest" : "guests"}</strong>.</p>
             <p className="deadline">By <time dateTime="2026-12-15T23:59:00-05:00">December 15 at 11:59 p.m.</time></p>
           </div>
@@ -156,56 +172,58 @@ export function GuestRsvp({ invitation: initialInvitation, token }: { invitation
             <div className="summary" aria-live="polite">
               <strong>{summary === "closed" ? "RSVPs closed" : responseStatus.title}</strong>
               <p>{summary === "closed" ? responseStatus.title : responseStatus.detail}</p>
-              {invitation.attendees.length > 0 && <div className="summary-guests"><strong>{invitation.attendance ? attendanceLabels[invitation.attendance as keyof typeof attendanceLabels] : ""}</strong><p>{invitation.attendees.map((guest) => guest.name).join(", ")}</p></div>}
+              {responseAttendance && <div className="summary-guests"><strong>{attendanceLabels[responseAttendance]}</strong><p>{invitation.attendees.map((guest) => guest.name).join(", ")}</p></div>}
               {summary !== "closed" && <div className="controls">
-                <button type="button" onClick={beginEdit}>{invitation.status === "declined" ? "Send a new RSVP" : "Edit RSVP"}</button>
-                {invitation.status !== "declined" && <button type="button" onClick={() => setConfirmCancel(true)}>Cancel RSVP</button>}
+                <button type="button" disabled={busy} onClick={beginEdit}>{invitation.status === "declined" ? "Send a new RSVP" : "Edit RSVP"}</button>
+                {invitation.status !== "declined" && <button type="button" disabled={busy} onClick={() => { setError(""); setConfirmCancel(true); }}>Cancel RSVP</button>}
               </div>}
-              {confirmCancel && <div className="controls" role="group" aria-label="Confirm cancellation"><p>Cancel for everyone on this invitation?</p><button type="button" onClick={decline}>Cancel for everyone</button><button type="button" onClick={() => setConfirmCancel(false)}>Keep RSVP</button></div>}
+              {confirmCancel && <div className="controls" role="group" aria-label="Confirm cancellation"><p>Cancel for everyone on this invitation?</p><button type="button" disabled={busy} onClick={decline}>{busy ? "Cancelling…" : "Cancel for everyone"}</button><button type="button" disabled={busy} onClick={() => { setConfirmCancel(false); setError(""); }}>Keep RSVP</button></div>}
             </div>
           ) : (
-            <form onSubmit={submit} noValidate>
-              <fieldset>
-                <legend>What will your group attend?</legend>
-                <div className="choices">
-                  {(Object.entries(attendanceLabels) as [Exclude<Attendance, "decline">, string][]).map(([value, label]) => <label key={value}><input type="radio" name="attendance" value={value} checked={attendance === value} onChange={() => { setAttendance(value); setError(""); }} />{label}</label>)}
+            <form onSubmit={submit} noValidate aria-busy={busy}>
+              <fieldset className="rsvp-fields" disabled={busy}>
+                <fieldset>
+                  <legend>What will your group attend?</legend>
+                  <div className="choices">
+                    {(Object.entries(attendanceLabels) as [Attending, string][]).map(([value, label]) => <label key={value}><input type="radio" name="attendance" value={value} checked={attendance === value} onChange={() => { setAttendance(value); setError(""); }} />{label}</label>)}
+                  </div>
+                </fieldset>
+
+                <div className="people">
+                  {rows.map((row, index) => <div className="person" key={row.key}>
+                    <label>Guest {index + 1} full name
+                      <input value={row.name} maxLength={120} autoComplete="name" placeholder="Full name" onChange={(event) => setRows((current) => current.map((item, itemIndex) => {
+                        if (itemIndex !== index) return item;
+                        const changedSavedName = event.target.value.trim() !== item.saved?.name;
+                        return { ...item, name: event.target.value, dietary: changedSavedName && item.dietary === "keep" ? "" : item.dietary };
+                      }))} />
+                    </label>
+                    {attendance && attendance !== "party" && <>
+                      <label>Food allergies or dietary restrictions
+                        <select value={row.dietary} onChange={(event) => setRows((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, dietary: event.target.value as GuestRow["dietary"], note: "" } : item))}>
+                          <option value="">Choose an answer</option>
+                          {row.saved?.hasDietaryAnswer && row.name.trim() === row.saved.name && <option value="keep">Keep saved answer</option>}
+                          <option value="none">None</option>
+                          <option value="restriction">I have an allergy or dietary restriction</option>
+                        </select>
+                      </label>
+                      {row.dietary === "restriction" && <label>Dietary details
+                        <textarea rows={2} maxLength={2000} value={row.note} onChange={(event) => setRows((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, note: event.target.value } : item))} />
+                      </label>}
+                    </>}
+                    {rows.length > 1 && <button type="button" className="remove-guest" onClick={() => setRows((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove this guest</button>}
+                  </div>)}
+                </div>
+                {rows.length < invitation.seatAllowance && <div className="controls"><button type="button" onClick={addGuest}>Add a guest</button></div>}
+                <div className="controls form-actions">
+                  <button className="primary" type="submit" disabled={busy}>{busy ? "Saving…" : invitation.attendees.length ? "Save RSVP" : "Send RSVP"}</button>
+                  {!invitation.attendees.length && invitation.status === "unanswered" && <button className="quiet-action" type="button" disabled={busy} onClick={decline}>Decline invitation</button>}
+                  {invitation.status !== "unanswered" && <button className="quiet-action" type="button" disabled={busy} onClick={() => { setEditing(false); setError(""); heading.current?.focus(); }}>Discard changes</button>}
                 </div>
               </fieldset>
-
-              <div className="people">
-                {rows.map((row, index) => <div className="person" key={row.id ?? `new-${index}`}>
-                  <label>Guest {index + 1} full name
-                    <input value={row.name} maxLength={120} autoComplete="name" placeholder="Full name" onChange={(event) => setRows((current) => current.map((item, itemIndex) => {
-                      if (itemIndex !== index) return item;
-                      const changedSavedName = item.id && event.target.value.trim() !== invitation.attendees.find((attendee) => attendee.id === item.id)?.name;
-                      return { ...item, name: event.target.value, dietary: changedSavedName && item.dietary === "keep" ? "" : item.dietary };
-                    }))} />
-                  </label>
-                  {attendance && attendance !== "party" && <>
-                    <label>Food allergies or dietary restrictions
-                      <select value={row.dietary} onChange={(event) => setRows((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, dietary: event.target.value as GuestRow["dietary"], note: "" } : item))}>
-                        <option value="">Choose an answer</option>
-                        {row.hasDietaryAnswer && row.name.trim() === invitation.attendees.find((attendee) => attendee.id === row.id)?.name && <option value="keep">Keep saved answer</option>}
-                        <option value="none">None</option>
-                        <option value="restriction">I have an allergy or dietary restriction</option>
-                      </select>
-                    </label>
-                    {row.dietary === "restriction" && <label>Dietary details
-                      <textarea rows={2} maxLength={2000} value={row.note} onChange={(event) => setRows((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, note: event.target.value } : item))} />
-                    </label>}
-                  </>}
-                  {rows.length > 1 && <button type="button" className="remove-guest" onClick={() => setRows((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove this guest</button>}
-                </div>)}
-              </div>
-              {rows.length < invitation.seatAllowance && <div className="controls"><button type="button" onClick={() => setRows((current) => [...current, { name: "", dietary: "", hasDietaryAnswer: false, note: "" }])}>Add a guest</button></div>}
-              {error && <p className="form-error" role="alert">{error}</p>}
-              <div className="controls form-actions">
-                <button className="primary" type="submit" disabled={busy}>{busy ? "Saving…" : invitation.attendees.length ? "Save RSVP" : "Send RSVP"}</button>
-                {!invitation.attendees.length && invitation.status === "unanswered" && <button className="quiet-action" type="button" disabled={busy} onClick={decline}>Decline invitation</button>}
-                {invitation.attendees.length > 0 && <button className="quiet-action" type="button" disabled={busy} onClick={() => { setEditing(false); setError(""); }}>Discard changes</button>}
-              </div>
             </form>
           )}
+          {error && <p className="form-error" role="alert">{error}</p>}
         </section>
       </article>
     </main>

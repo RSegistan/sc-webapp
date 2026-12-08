@@ -16,23 +16,8 @@ type Props = { params: Promise<{ token: string }> };
 
 export default async function InvitationPage({ params }: Props) {
   const { token } = await params;
-  let invitation = null;
-  try {
-    invitation = await getGuestInvitation(token);
-  } catch {
-    notFound();
-  }
-
-  if (!invitation) {
-    return (
-      <main className="guest-page">
-        <section className="invitation unavailable" aria-labelledby="unavailable-title">
-          <h1 id="unavailable-title">Invitation unavailable</h1>
-          <p>This private invitation link is no longer available.</p>
-        </section>
-      </main>
-    );
-  }
+  const invitation = await getGuestInvitation(token);
+  if (!invitation) notFound();
 
   return <GuestRsvp invitation={invitation} token={token} />;
 }
