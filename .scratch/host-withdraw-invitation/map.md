@@ -10,6 +10,7 @@
 ## Decisions-so-far
 
 - Soft withdraw/restore; orthogonal to RSVP status; same token on restore; mutations blocked while withdrawn; default list omits withdrawn.
+- Ticket 01 is resolved by fast-forwarding `feat/01-withdraw-restore-api` (`15f992b`) onto `host-withdraw-invitation-integration`. See [01](issues/01-withdraw-restore-api.md).
 
 ## Fog
 
@@ -17,6 +18,6 @@
 
 ## Implementation
 
-- Integration branch: `host-withdraw-invitation-integration`
-- [01: Withdraw and restore API](issues/01-withdraw-restore-api.md)
-- [02: Host dashboard withdraw UI](issues/02-host-dashboard-withdraw-ui.md)
+- Integration branch: `host-withdraw-invitation-integration` at `15f992b`.
+- [01: Withdraw and restore API](issues/01-withdraw-restore-api.md) is resolved on integration HEAD `15f992b`.
+- [02: Host dashboard withdraw UI](issues/02-host-dashboard-withdraw-ui.md) is unblocked; not started.

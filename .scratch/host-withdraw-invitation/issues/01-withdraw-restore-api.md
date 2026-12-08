@@ -1,6 +1,6 @@
 # Withdraw and restore API
 
-Status: claimed
+Status: resolved
 Type: task
 Blocked by: none
 
@@ -15,6 +15,10 @@ Cover the API-facing user stories and testing decisions in the spec via Playwrig
 ## Workflow
 
 Use the tdd skill. Confirm the assigned worktree is based on integration branch `host-withdraw-invitation-integration` before work; reset onto it if not. Merge that branch’s latest tip into your branch before reporting done. Commit implementation and tests. Record validation and commit SHAs in your report; parent resolves the ticket after merge. Do not implement host-dashboard UI controls; that is ticket 02.
+
+## Answer
+
+Merged `feat/01-withdraw-restore-api` into `host-withdraw-invitation-integration` by fast-forward. Integration HEAD is `15f992b` (`Add host withdraw and restore for invitations at the HTTP API.`). The change adds soft withdrawal schema/migration, host withdraw/restore actions, live-list filtering, guest 404 while withdrawn, mutation guards, and `tests/withdraw-restore-api.spec.ts`. The merge did not re-run those tests.
 
 ## Comments
 
