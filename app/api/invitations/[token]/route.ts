@@ -21,6 +21,8 @@ export async function GET(_request: Request, { params }: Context) {
 export async function POST(request: Request, { params }: Context) {
   try {
     const currentToken = (await params).token;
+    const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
+    if (contentType !== "application/json") return privateJson({ error: "Enter a valid RSVP." }, 415);
     let input: unknown;
     try { input = await request.json(); }
     catch { return privateJson({ error: "Enter a valid RSVP." }, 400); }
