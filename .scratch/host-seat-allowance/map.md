@@ -42,8 +42,8 @@
 
 ## Implementation
 
-- Integration branch: `host-seat-allowance-integration` at `877f4bc`.
+- Integration branch: `host-seat-allowance-integration` at `a983693`. Not merged to `main`.
 - Existing workspace changes preserved separately in baseline commit `fb42efa`.
 - [01: Host seat allowance editor](issues/01-host-seat-allowance-editor.md) is resolved.
 - [02: Guest allowance changes](issues/02-guest-allowance-changes.md) is resolved.
-- Code review of implementation commits `1daddec..877f4bc` is next; then worktree cleanup.
+- Review fixes are in `a983693`: guest copy asks them to adjust the list, sign-in rate limiting stays on, and seat-allowance bounds are shared. Seat-allowance e2e clears `rate_limit` before each test.
