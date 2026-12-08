@@ -29,6 +29,7 @@ The [implementation spec](spec.md) collects the agreed behavior and acceptance c
 - [Host dashboard and catering handoff](issues/06-host-dashboard.md). Setup-created accounts, RSVP review and edits, invitation link management, and a current catering summary.
 - [Invitation and RSVP prototype](issues/07-guest-experience-prototype.md). Approved reference for the invitation layout and guest RSVP flow.
 - [UI SDK setup](issues/08-ui-sdk-setup.md). Installed the packages and project skill in the Next.js starter and verified the production build.
+- [Persist private invitations and RSVPs](issues/09-rsvp-persistence.md). Transactional invitations, guest responses, and host reviews, with verified link revocation and dietary privacy.
 
 ## Not yet specified
 

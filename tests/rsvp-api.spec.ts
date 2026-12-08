@@ -49,8 +49,27 @@ test("invalid, missing, and replaced tokens do not disclose event data", async (
   await request.post(`/api/invitations/${created.token}`, { data: { attendance: "party", attendees: [{ name: "Guest" }] } });
   const replacement = await replaceInvitationLink(created.id);
   expect((await request.get(`/api/invitations/${created.token}`)).status()).toBe(404);
-  expect((await request.get(`/api/invitations/${replacement}`)).status()).toBe(200);
-  expect((await request.get(`/api/invitations/${replacement}`)).headers()["cache-control"]).toContain("no-store");
+  const staleWrite = await request.post(`/api/invitations/${created.token}`, { data: { attendance: "decline", attendees: [] } });
+  expect(staleWrite.status()).toBe(404);
+  const current = await request.get(`/api/invitations/${replacement}`);
+  expect(current.status()).toBe(200);
+  expect(current.headers()["cache-control"]).toContain("no-store");
+  expect(await current.json()).toMatchObject({ status: "pending", attendance: "party", attendees: [{ name: "Guest" }] });
+});
+
+test("a dinner guest can retain only their own saved dietary answer", async ({ request }) => {
+  const created = await invitation();
+  const url = `/api/invitations/${created.token}`;
+  const first = await request.post(url, { data: { attendance: "dinner", attendees: [{ name: "Alex Guest", dietary: "restriction", note: "Nut allergy" }] } });
+  expect(first.ok()).toBeTruthy();
+  const { attendees: [alex] } = await first.json();
+
+  const retained = await request.post(url, { data: { attendance: "both", attendees: [{ id: alex.id, name: "Alex Guest", dietary: "keep" }] } });
+  expect(retained.ok()).toBeTruthy();
+  expect(await retained.json()).toMatchObject({ attendees: [{ id: alex.id, name: "Alex Guest", hasDietaryAnswer: true }] });
+  const changed = await request.post(url, { data: { attendance: "both", attendees: [{ id: alex.id, name: "Mia Guest", dietary: "keep" }] } });
+  expect(changed.status()).toBe(400);
+  expect(await (await request.get(url)).json()).toMatchObject({ attendance: "both", attendees: [{ name: "Alex Guest" }] });
 });
 
 test("approval for a reviewed list is rejected after a guest changes names", async ({ request }) => {

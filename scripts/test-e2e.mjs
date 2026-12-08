@@ -45,6 +45,8 @@ const env = {
   HOST_PASSWORD: randomBytes(20).toString("hex"),
   HOST_NAME: "Sample Host",
   HOST_EMAIL: "host@example.com",
+  E2E_COHOST_USERNAME: "test-cohost",
+  E2E_COHOST_PASSWORD: randomBytes(20).toString("hex"),
 };
 
 let started = false;
@@ -61,7 +63,15 @@ try {
     run("npm", ["exec", "--", "drizzle-kit", "push", "--schema=lib/db/*-schema.ts", "--dialect=postgresql", `--url=${env.DATABASE_URL}`], env);
   }
   if (existsSync("scripts/provision-host.ts")) {
-    run("npm", ["exec", "--", "tsx", "scripts/provision-host.ts"], env);
+    const provision = ["exec", "--", "tsx", "scripts/provision-host.ts"];
+    run("npm", provision, env);
+    run("npm", provision, {
+      ...env,
+      HOST_USERNAME: env.E2E_COHOST_USERNAME,
+      HOST_PASSWORD: env.E2E_COHOST_PASSWORD,
+      HOST_NAME: "Sample Co-host",
+      HOST_EMAIL: "cohost@example.com",
+    });
   }
   run("npm", ["exec", "--", "playwright", "test", ...process.argv.slice(2)], env);
 } finally {

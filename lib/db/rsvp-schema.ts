@@ -1,4 +1,4 @@
-import { integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export const invitations = pgTable("invitations", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -19,9 +19,8 @@ export const rsvps = pgTable("rsvps", {
 export const attendees = pgTable("attendees", {
   id: uuid("id").defaultRandom().primaryKey(),
   rsvpId: uuid("rsvp_id").notNull().references(() => rsvps.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
   name: text("name").notNull(),
   dietary: text("dietary").$type<"none" | "restriction">(),
   note: text("note"),
-});
-
-export const rsvpSchema = { invitations, rsvps, attendees };
+}, (table) => [uniqueIndex("attendees_rsvp_position_idx").on(table.rsvpId, table.position)]);
