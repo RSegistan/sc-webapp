@@ -1,6 +1,6 @@
 # Withdraw and restore API
 
-Status: needs-triage
+Status: claimed
 Type: task
 Blocked by: none
 
