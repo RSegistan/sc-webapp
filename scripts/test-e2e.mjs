@@ -28,10 +28,12 @@ const testDir = mkdtempSync(join(tmpdir(), "nye-e2e-"));
 const dataDir = join(testDir, "data");
 const passwordFile = join(testDir, "password");
 const databasePassword = randomBytes(20).toString("hex");
+const databaseURL = `postgresql://nye_test:${databasePassword}@127.0.0.1:${postgresPort}/postgres`;
 const baseURL = `http://127.0.0.1:${appPort}`;
 const env = {
   ...process.env,
-  DATABASE_URL: `postgresql://nye_test:${databasePassword}@127.0.0.1:${postgresPort}/postgres`,
+  DATABASE_URL: databaseURL,
+  DATABASE_URL_DIRECT: databaseURL,
   DATABASE_DRIVER: "pg",
   EVENT_VENUE: "Sample Venue, Suite 4",
   EVENT_DIRECTIONS_URL: "https://example.com/sample-directions",
@@ -44,7 +46,6 @@ const env = {
   HOST_NAME: "Sample Host",
   HOST_EMAIL: "host@example.com",
 };
-delete env.DIRECT_DATABASE_URL;
 
 let started = false;
 

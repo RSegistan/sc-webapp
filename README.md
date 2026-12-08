@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# New Year's Eve invitation and RSVP
 
-## Getting Started
+Guests use a private invitation link to see the event details and respond. The host and co-hosts sign in at `/host/sign-in` to manage invitations and RSVPs. The [implementation spec](.scratch/new-years-eve-2026/spec.md) describes the full flow.
 
-First, run the development server:
+## Run locally
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Use Node.js 24 and npm. Create a development Neon database or use a local PostgreSQL server.
+
+```sh
+npm ci
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Fill in `DATABASE_URL`, `BETTER_AUTH_URL`, and `BETTER_AUTH_SECRET` in `.env.local`. Generate the secret with `openssl rand -hex 32`. Set `DATABASE_DRIVER=pg` for a local PostgreSQL server. For fake event details, set `EVENT_VENUE` and `EVENT_DIRECTIONS_URL` to sample values.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```sh
+npm run db:migrate
+npm run host:provision
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The provisioning command reads `HOST_USERNAME`, `HOST_PASSWORD`, `HOST_NAME`, and `HOST_EMAIL` from the environment. Run it once per host or co-host with their own values. Set the password through your shell or secrets manager and clear it from the environment when done. After signing in, create an invitation with a seat allowance and use the dashboard to copy its link.
 
-## Learn More
+## Verify changes
 
-To learn more about Next.js, take a look at the following resources:
+Install PostgreSQL with `initdb` and `pg_ctl` on `PATH`, then install the Playwright browser. The test command starts a fresh loopback-only PostgreSQL instance, applies migrations, provisions fake accounts, and discards the database when finished.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```sh
+npx playwright install chromium --only-shell
+npm run lint
+npm run build
+npm run test:e2e
+E2E_CLOSED=1 npm run test:e2e -- --grep @closed
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The test runner injects an RSVP clock before the cutoff by default. The `@closed` run sets it to the cutoff and exercises the guest read-only view and late host edits.
 
-## Deploy on Vercel
+## Release to Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Use separate Neon databases or projects for production and for development and preview. Configure sample venue values in preview. Omit `DATABASE_DRIVER` in Vercel to use the Neon WebSocket driver.
+2. Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` for each Vercel environment. Set the auth URL to that environment's HTTPS origin. If the app uses a pooled URL, set `DATABASE_URL_DIRECT` in the environment that runs migrations.
+3. Generate a migration with `npm run db:generate` when the schema changes. Review the SQL in `drizzle/` and verify it against isolated data. Apply the reviewed migration to the target database with `npm run db:migrate` as a release step.
+4. Provision each host and co-host in the target database and deploy the Next.js app on Vercel's Node.js runtime. Verify host sign-in and a sample invitation in preview before sharing production links.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See the [deployment decision](.scratch/new-years-eve-2026/issues/01-deployment-stack.md) for the hosting and database choices.
