@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createInvitation, reviewRsvp, saveHostRsvp } from "../lib/rsvp";
 
 async function signIn(page: import("@playwright/test").Page, username = process.env.HOST_USERNAME!, password = process.env.HOST_PASSWORD!) {
   await page.goto("/host/sign-in");
@@ -52,6 +53,7 @@ test("host creates and rotates invitations, reviews current guests, and copies t
   await card.getByRole("button", { name: "Approve reviewed list" }).click();
   await expect(summaryCounts.nth(0)).toHaveText(String(baselineDinner + 2));
   await expect(card).toContainText("Confirmed");
+  await expect(page.getByRole("region", { name: "Dinner only", exact: true })).toContainText("Ana Rivera");
 
   await page.getByRole("button", { name: "Copy summary" }).click();
   await expect(page.getByRole("status")).toContainText("Catering summary copied");
@@ -65,6 +67,8 @@ test("host creates and rotates invitations, reviews current guests, and copies t
   await expect(summaryCounts.nth(0)).toHaveText(String(baselineDinner + 2));
   await expect(summaryCounts.nth(1)).toHaveText(String(baselineParty + 2));
   await expect(summaryCounts.nth(2)).toHaveText(String(baselineBoth + 2));
+  await expect(page.getByRole("region", { name: "Both", exact: true })).toContainText("Ana Rivera");
+  await expect(page.getByRole("region", { name: "Dinner only", exact: true })).not.toContainText("Ana Rivera");
 
   await page.getByLabel("Invitation label").fill("Party group");
   await page.getByLabel("Seats", { exact: true }).fill("1");
@@ -81,6 +85,7 @@ test("host creates and rotates invitations, reviews current guests, and copies t
   await expect(summaryCounts.nth(0)).toHaveText(String(baselineDinner + 2));
   await expect(summaryCounts.nth(1)).toHaveText(String(baselineParty + 3));
   await expect(summaryCounts.nth(2)).toHaveText(String(baselineBoth + 2));
+  await expect(page.getByRole("region", { name: "After-party only", exact: true })).toContainText("Sam Rivera");
 
   await card.getByText("Edit or cancel RSVP").click();
   await card.getByRole("button", { name: "Cancel RSVP" }).click();
@@ -93,7 +98,25 @@ test("host creates and rotates invitations, reviews current guests, and copies t
   expect(updatedClipboard).not.toContain("Ana Rivera");
 });
 
-test("co-host can sign in and make a late host edit after guest changes close", async ({ page }) => {
+test("the catering copy includes changes made after the host opens the dashboard", async ({ page, context, request }) => {
+  const invitation = await createInvitation({ label: "Catering fixture", seatAllowance: 1 });
+  await saveHostRsvp(invitation.id, { attendance: "dinner", attendees: [{ name: "Riley Guest", dietary: "restriction", note: "Original sample note" }] });
+  await reviewRsvp(invitation.id, { decision: "approve", listVersion: 1 });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await signIn(page);
+  await expect(page.getByText("Riley Guest: Original sample note", { exact: false })).toBeVisible();
+
+  const saved = await request.post(`/api/invitations/${invitation.token}`, { data: {
+    attendance: "dinner",
+    attendees: [{ name: "Riley Guest", dietary: "restriction", note: "Updated sample note" }],
+  } });
+  expect(saved.ok()).toBeTruthy();
+
+  await page.getByRole("button", { name: "Copy summary" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("Riley Guest: Updated sample note");
+});
+
+test("co-host can sign in and make a late host edit after guest changes close @closed", async ({ page }) => {
   test.skip(process.env.E2E_CLOSED !== "1", "Run in the cutoff test environment.");
   await signIn(page, process.env.E2E_COHOST_USERNAME!, process.env.E2E_COHOST_PASSWORD!);
   await page.getByLabel("Invitation label").fill("Late changes");
