@@ -37,6 +37,8 @@ export type HostInvitation = {
   ticketPurchase: TicketPurchase | null;
   listVersion: number;
   editRevision: number;
+  /** ISO timestamp when withdrawn; null while the invitation is live. */
+  withdrawnAt: string | null;
   attendees: {
     id: string;
     name: string;

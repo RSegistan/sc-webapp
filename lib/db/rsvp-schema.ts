@@ -10,6 +10,7 @@ export const invitations = pgTable("invitations", {
   ticketPurchase: text("ticket_purchase").$type<"guest" | "host">(),
   listVersion: integer("list_version").notNull().default(0),
   editRevision: integer("edit_revision").notNull().default(0),
+  withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

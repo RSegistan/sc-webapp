@@ -3,6 +3,11 @@
 import { Button } from "@ui-sdk/react/button";
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
+import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@ui-sdk/react/segmented-control";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -32,6 +37,7 @@ type GuestDraft = {
   dietary: "none" | "restriction";
   note: string;
 };
+type ListView = "live" | "withdrawn";
 const statusNames: Record<HostInvitation["status"], string> = {
   unanswered: "Unanswered",
   pending: "Pending approval",
@@ -65,7 +71,9 @@ export function HostDashboard({
   origin: string;
 }) {
   const router = useRouter();
+  const [listView, setListView] = useState<ListView>("live");
   const [invitations, setInvitations] = useState(initialInvitations);
+  const [liveInvitations, setLiveInvitations] = useState(initialInvitations);
   const [label, setLabel] = useState("");
   const [seats, setSeats] = useState("2");
   const [message, setMessage] = useState("");
@@ -84,12 +92,24 @@ export function HostDashboard({
     };
   }, []);
 
-  async function readInvitations(): Promise<HostInvitation[]> {
-    const response = await fetch("/host/api", { cache: "no-store" });
+  async function readInvitations(view?: "withdrawn"): Promise<HostInvitation[]> {
+    // `view=withdrawn` is withdrawn-only, not an additive include with live invitations.
+    const path = view === "withdrawn" ? "/host/api?view=withdrawn" : "/host/api";
+    const response = await fetch(path, { cache: "no-store" });
     if (response.status === 401) router.replace("/host/sign-in");
     if (!response.ok)
       throw new Error("Could not load the latest guest list. Try again.");
     return response.json();
+  }
+
+  async function refreshLists(view: ListView = listView) {
+    const live = await readInvitations();
+    setLiveInvitations(live);
+    if (view === "withdrawn") {
+      setInvitations(await readInvitations("withdrawn"));
+    } else {
+      setInvitations(live);
+    }
   }
 
   async function loadInvitation(id: string) {
@@ -115,10 +135,10 @@ export function HostDashboard({
       const body = await response.json();
       if (!response.ok) {
         if (response.status === 401) router.replace("/host/sign-in");
-        if (response.status === 409) setInvitations(await readInvitations());
+        if (response.status === 409) await refreshLists();
         throw new Error(body.error ?? "Could not update the invitation.");
       }
-      setInvitations(await readInvitations());
+      await refreshLists();
       return body;
     } catch (error) {
       setMessage(
@@ -127,6 +147,20 @@ export function HostDashboard({
           : "Could not update the invitation.",
       );
       return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function switchListView(next: ListView) {
+    if (next === listView) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await refreshLists(next);
+      setListView(next);
+    } catch {
+      setMessage("Could not load the latest guest list. Try again.");
     } finally {
       setBusy(false);
     }
@@ -159,8 +193,10 @@ export function HostDashboard({
   async function copyCatering() {
     setBusy(true);
     setMessage("");
+    const viewingLive = listView === "live";
     const summary = readInvitations().then((current) => {
-      setInvitations(current);
+      setLiveInvitations(current);
+      if (viewingLive) setInvitations(current);
       return cateringSummary(current);
     });
     try {
@@ -191,7 +227,7 @@ export function HostDashboard({
     }
   }
 
-  const confirmed = invitations.filter((item) => item.status === "confirmed");
+  const confirmed = liveInvitations.filter((item) => item.status === "confirmed");
   const dinner = confirmed.flatMap((item) =>
     attending(item.attendance) ? item.attendees : [],
   );
@@ -201,7 +237,8 @@ export function HostDashboard({
   const both = confirmed.flatMap((item) =>
     item.attendance === "both" ? item.attendees : [],
   );
-  const catering = cateringSummary(invitations);
+  const catering = cateringSummary(liveInvitations);
+  const withdrawnView = listView === "withdrawn";
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-dashboard flex-col gap-gutter-xl px-page-margin py-gutter-xl md:py-section">
@@ -301,15 +338,46 @@ export function HostDashboard({
       )}
 
       <section className="flex flex-col gap-gutter-md" aria-label="Invitations">
-        <h2 className="flex items-baseline gap-gutter-sm font-headline text-headline-md text-on-surface">
-          Invitations <span className="font-mono text-mono-md text-on-surface-variant">{invitations.length}</span>
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+          <h2 className="flex items-baseline gap-gutter-sm font-headline text-headline-md text-on-surface">
+            {withdrawnView ? "Withdrawn invitations" : "Invitations"}{" "}
+            <span className="font-mono text-mono-md text-on-surface-variant">{invitations.length}</span>
+          </h2>
+          <SegmentedControl
+            aria-label="Invitation list"
+            className="relative inline-grid grid-cols-2 rounded border border-outline-variant bg-surface-container-lowest p-1"
+            value={listView}
+            onValueChange={(value) => {
+              if (value === "live" || value === "withdrawn") void switchListView(value);
+            }}
+          >
+            <SegmentedControlIndicator className="rounded-sm bg-surface-container-high transition-transform duration-state-change ease-state-change" />
+            <SegmentedControlItem
+              value="live"
+              disabled={busy}
+              className="relative z-10 inline-flex min-h-11 cursor-pointer items-center justify-center rounded-sm px-gutter-md font-label text-label-lg text-on-surface-variant transition-colors duration-state-change ease-state-change data-[state=checked]:text-on-surface disabled:cursor-default disabled:opacity-50"
+            >
+              Live
+            </SegmentedControlItem>
+            <SegmentedControlItem
+              value="withdrawn"
+              disabled={busy}
+              className="relative z-10 inline-flex min-h-11 cursor-pointer items-center justify-center rounded-sm px-gutter-md font-label text-label-lg text-on-surface-variant transition-colors duration-state-change ease-state-change data-[state=checked]:text-on-surface disabled:cursor-default disabled:opacity-50"
+            >
+              Withdrawn
+            </SegmentedControlItem>
+          </SegmentedControl>
+        </div>
         {invitations.length === 0 ? (
-          <p className="py-gutter-xl font-body text-body-md text-on-surface-variant">Your invitations will appear here.</p>
+          <p className="py-gutter-xl font-body text-body-md text-on-surface-variant">
+            {withdrawnView
+              ? "No withdrawn invitations yet."
+              : "Your invitations will appear here."}
+          </p>
         ) : (
           invitations.map((invitation) => (
             <InvitationCard
-              key={`${invitation.id}-${invitation.editRevision}`}
+              key={`${invitation.id}-${invitation.editRevision}-${listView}`}
               invitation={invitation}
               origin={origin}
               busy={busy}
@@ -374,6 +442,7 @@ function InvitationCard({
   copyText: (text: string, success: string) => Promise<void>;
   loadInvitation: (id: string) => Promise<HostInvitation | null>;
 }) {
+  const withdrawn = invitation.withdrawnAt !== null;
   const [guests, setGuests] = useState<GuestDraft[]>(() =>
     draftGuests(invitation),
   );
@@ -454,35 +523,60 @@ function InvitationCard({
             <span className={badge(statusTones[invitation.status])}>
               {statusNames[invitation.status]}
             </span>
+            {withdrawn ? " · Withdrawn" : null}
           </p>
         </div>
         <div className="flex flex-wrap gap-gutter-sm">
-          <Button
-            className={buttonSecondary}
-            onClick={() => copyText(link, "Invitation link copied.")}
-            disabled={busy}
-          >
-            Copy link
-          </Button>
-          <Button className={buttonSecondary} onClick={rotate} disabled={busy}>
-            Replace link
-          </Button>
+          {!withdrawn && (
+            <>
+              <Button
+                className={buttonSecondary}
+                onClick={() => copyText(link, "Invitation link copied.")}
+                disabled={busy}
+              >
+                Copy link
+              </Button>
+              <Button className={buttonSecondary} onClick={rotate} disabled={busy}>
+                Replace link
+              </Button>
+              <Button
+                className={buttonSecondary}
+                onClick={() => mutate({ action: "withdraw", id: invitation.id })}
+                disabled={busy}
+              >
+                Withdraw
+              </Button>
+            </>
+          )}
+          {withdrawn && (
+            <Button
+              className={buttonSecondary}
+              onClick={() => mutate({ action: "restore", id: invitation.id })}
+              disabled={busy}
+            >
+              Restore
+            </Button>
+          )}
         </div>
       </header>
-      <p className="invitation-url break-all font-mono text-mono-sm text-on-surface-variant">{link}</p>
-      <Button
-        ref={allowanceTrigger}
-        className={`${buttonSecondary} self-start`}
-        disabled={busy || loadingDraft || allowanceEditor !== null}
-        onClick={async () => {
-          setLoadingDraft(true);
-          const latest = await loadInvitation(invitation.id);
-          setLoadingDraft(false);
-          if (latest) setAllowanceDraft({ value: String(latest.seatAllowance), editRevision: latest.editRevision });
-        }}
-      >
-        Edit seat allowance
-      </Button>
+      {!withdrawn && (
+        <p className="invitation-url break-all font-mono text-mono-sm text-on-surface-variant">{link}</p>
+      )}
+      {!withdrawn && (
+        <Button
+          ref={allowanceTrigger}
+          className={`${buttonSecondary} self-start`}
+          disabled={busy || loadingDraft || allowanceEditor !== null}
+          onClick={async () => {
+            setLoadingDraft(true);
+            const latest = await loadInvitation(invitation.id);
+            setLoadingDraft(false);
+            if (latest) setAllowanceDraft({ value: String(latest.seatAllowance), editRevision: latest.editRevision });
+          }}
+        >
+          Edit seat allowance
+        </Button>
+      )}
       {allowanceEditor && (
         <form
           className="flex max-w-96 flex-col gap-gutter-md"
@@ -548,7 +642,7 @@ function InvitationCard({
           </ul>
         </div>
       )}
-      {invitation.status === "pending" && (
+      {!withdrawn && invitation.status === "pending" && (
         <div className="flex flex-wrap gap-gutter-sm">
           <Button className={buttonPrimary} onClick={() => review("approve")} disabled={busy}>
             Approve reviewed list
@@ -558,7 +652,8 @@ function InvitationCard({
           </Button>
         </div>
       )}
-      <details className="border-t border-outline-variant pt-gutter-md" open={editOpen}>
+      {!withdrawn && (
+        <details className="border-t border-outline-variant pt-gutter-md" open={editOpen}>
         <summary
           className="cursor-pointer font-label text-label-lg text-on-surface-variant hover:text-on-surface"
           onClick={async (event) => {
@@ -721,7 +816,8 @@ function InvitationCard({
             )}
           </div>
         </div>
-      </details>
+        </details>
+      )}
     </article>
   );
 }

@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { asc, count, eq, type SQL } from "drizzle-orm";
+import { asc, count, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
 import { getDb } from "./db";
 import { attendees, invitations, rsvps } from "./db/rsvp-schema";
 import { guestCanEdit, guestEventDetails } from "./event";
@@ -94,10 +94,15 @@ function project(row: InvitationRow, people: Person[]): GuestInvitation {
   };
 }
 
+function assertLive(row: InvitationRow) {
+  if (row.withdrawnAt) throw new RsvpError("This invitation has been withdrawn.", 409);
+}
+
 export async function getGuestInvitation(currentToken: string): Promise<GuestInvitation | null> {
   return getDb().transaction(async (tx) => {
-    const [locked] = await tx.select({ id: invitations.id }).from(invitations).where(eq(invitations.token, currentToken)).for("share");
-    if (!locked) return null;
+    const [locked] = await tx.select({ id: invitations.id, withdrawnAt: invitations.withdrawnAt })
+      .from(invitations).where(eq(invitations.token, currentToken)).for("share");
+    if (!locked || locked.withdrawnAt) return null;
     const rows = await invitationWithPeople(tx)
       .where(eq(invitations.id, locked.id)).orderBy(attendees.position);
     return project(rows[0].invitation, rows.flatMap(({ person }) => person ? [person] : []));
@@ -148,6 +153,7 @@ async function saveRsvp(tx: Transaction, row: InvitationRow, rawInput: unknown) 
 export async function saveGuestRsvp(currentToken: string, rawInput: unknown): Promise<GuestInvitation> {
   return getDb().transaction(async (tx) => {
     const row = await lockInvitation(tx, eq(invitations.token, currentToken), "This invitation link is no longer available.");
+    if (row.withdrawnAt) throw new RsvpError("This invitation link is no longer available.", 404);
     if (!guestCanEdit()) throw new RsvpError("The RSVP deadline has passed.", 403);
     const saved = await saveRsvp(tx, row, rawInput);
     return project(saved.row, saved.people);
@@ -163,16 +169,46 @@ export async function createInvitation(input: { label: string; seatAllowance: nu
     throw new RsvpError("Enter an invitation label and a whole number of seats greater than zero.");
   }
   const [row] = await getDb().insert(invitations).values({ label, token: newToken(), seatAllowance }).returning();
-  return { id: row.id, label, token: row.token, seatAllowance, attendance: null, ticketPurchase: null, status: "unanswered", listVersion: 0, editRevision: 0, attendees: [] };
+  return {
+    id: row.id,
+    label,
+    token: row.token,
+    seatAllowance,
+    attendance: null,
+    ticketPurchase: null,
+    status: "unanswered",
+    listVersion: 0,
+    editRevision: 0,
+    withdrawnAt: null,
+    attendees: [],
+  };
 }
 
-export async function listInvitations(): Promise<HostInvitation[]> {
-  const rows = await invitationWithPeople(getDb()).orderBy(asc(invitations.createdAt), invitations.id, attendees.position);
+function hostWithdrawnAt(value: Date | null): string | null {
+  return value ? value.toISOString() : null;
+}
+
+export async function listInvitations(options?: { view?: "withdrawn" }): Promise<HostInvitation[]> {
+  // `view: "withdrawn"` is withdrawn-only; default (and any other call) is live-only.
+  const filter = options?.view === "withdrawn" ? isNotNull(invitations.withdrawnAt) : isNull(invitations.withdrawnAt);
+  const rows = await invitationWithPeople(getDb()).where(filter).orderBy(asc(invitations.createdAt), invitations.id, attendees.position);
   const groups = new Map<string, HostInvitation>();
-  for (const { invitation: { id, label, token, seatAllowance, status, attendance, ticketPurchase, listVersion, editRevision }, person } of rows) {
+  for (const { invitation: { id, label, token, seatAllowance, status, attendance, ticketPurchase, listVersion, editRevision, withdrawnAt }, person } of rows) {
     let invitation = groups.get(id);
     if (!invitation) {
-      invitation = { id, label, token, seatAllowance, status, attendance, ticketPurchase, listVersion, editRevision, attendees: [] };
+      invitation = {
+        id,
+        label,
+        token,
+        seatAllowance,
+        status,
+        attendance,
+        ticketPurchase,
+        listVersion,
+        editRevision,
+        withdrawnAt: hostWithdrawnAt(withdrawnAt),
+        attendees: [],
+      };
       groups.set(id, invitation);
     }
     if (person) invitation.attendees.push(person);
@@ -183,6 +219,7 @@ export async function listInvitations(): Promise<HostInvitation[]> {
 export async function replaceInvitationLink(id: string): Promise<string> {
   return getDb().transaction(async (tx) => {
     const row = await lockInvitation(tx, eq(invitations.id, id), "Invitation not found.");
+    assertLive(row);
     const next = newToken();
     await tx.update(invitations).set({ token: next }).where(eq(invitations.id, row.id));
     return next;
@@ -193,6 +230,7 @@ export async function reviewRsvp(id: string, input: { decision: "approve" | "rej
   if (input.decision !== "approve" && input.decision !== "reject") throw new RsvpError("Choose an RSVP decision.");
   return getDb().transaction(async (tx) => {
     const row = await lockInvitation(tx, eq(invitations.id, id), "Invitation not found.");
+    assertLive(row);
     if (row.status !== "pending" || row.listVersion !== input.listVersion) {
       throw new RsvpError("This RSVP changed after it was opened. Reload before reviewing it.", 409);
     }
@@ -206,6 +244,7 @@ export async function reviewRsvp(id: string, input: { decision: "approve" | "rej
 export async function saveHostRsvp(id: string, rawInput: unknown, expectedRevision: number) {
   return getDb().transaction(async (tx) => {
     const row = await lockInvitation(tx, eq(invitations.id, id), "Invitation not found.");
+    assertLive(row);
     if (row.editRevision !== expectedRevision) {
       throw new RsvpError("This RSVP changed while you were editing it. The current response has been reloaded.", 409);
     }
@@ -219,6 +258,7 @@ export async function setSeatAllowance(input: SetSeatAllowanceAction) {
   }
   return getDb().transaction(async (tx) => {
     const row = await lockInvitation(tx, eq(invitations.id, input.id), "Invitation not found.");
+    assertLive(row);
     if (!Number.isInteger(input.editRevision) || input.editRevision < 0 || row.editRevision !== input.editRevision) {
       throw new RsvpError("This invitation changed while you were editing it. Review the latest state before saving again.", 409);
     }
@@ -232,5 +272,21 @@ export async function setSeatAllowance(input: SetSeatAllowanceAction) {
       seatAllowance: input.seatAllowance,
       editRevision: row.editRevision + 1,
     }).where(eq(invitations.id, row.id));
+  });
+}
+
+export async function withdrawInvitation(id: string) {
+  return getDb().transaction(async (tx) => {
+    const row = await lockInvitation(tx, eq(invitations.id, id), "Invitation not found.");
+    if (row.withdrawnAt) throw new RsvpError("This invitation is already withdrawn.", 409);
+    await tx.update(invitations).set({ withdrawnAt: new Date() }).where(eq(invitations.id, row.id));
+  });
+}
+
+export async function restoreInvitation(id: string) {
+  return getDb().transaction(async (tx) => {
+    const row = await lockInvitation(tx, eq(invitations.id, id), "Invitation not found.");
+    if (!row.withdrawnAt) throw new RsvpError("This invitation is not withdrawn.", 409);
+    await tx.update(invitations).set({ withdrawnAt: null }).where(eq(invitations.id, row.id));
   });
 }
