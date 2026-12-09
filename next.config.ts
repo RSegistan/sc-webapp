@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import { networkInterfaces } from "node:os";
 
 const nextConfig: NextConfig = {
+  reactCompiler: true,
   allowedDevOrigins: Object.values(networkInterfaces())
     .flatMap((addresses) => addresses ?? [])
     .filter((address) => !address.internal && address.family === "IPv4")

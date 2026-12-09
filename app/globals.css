@@ -150,3 +150,31 @@
     }
   }
 }
+
+@layer components {
+  [data-slot="toast"] {
+    border: 1px solid var(--color-outline);
+    border-radius: var(--radius);
+    background-color: var(--color-surface-container);
+    color: var(--color-on-surface);
+    box-shadow: none;
+  }
+
+  [data-slot="toast"][data-type="success"] {
+    border-color: var(--color-success);
+    background-color: var(--color-success-container);
+    color: var(--color-on-success-container);
+  }
+
+  [data-slot="toast"][data-type="error"] {
+    border-color: var(--color-error);
+    background-color: var(--color-error-container);
+    color: var(--color-on-error-container);
+  }
+
+  [data-slot="toast"][data-type="warning"] {
+    border-color: var(--color-warning);
+    background-color: var(--color-warning-container);
+    color: var(--color-on-warning-container);
+  }
+}

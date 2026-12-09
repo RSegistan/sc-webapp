@@ -33,6 +33,8 @@ type GuestRow = {
   note: string;
 };
 
+const SPARKLE_COLORS = ["#680016", "#DE3730", "#E3D5BB", "#ffc891"];
+
 const attendanceLabels: Record<Attending, string> = {
   dinner: "Dinner only",
   party: "After-party only",
@@ -241,7 +243,7 @@ export function GuestRsvp({
     <>
       <Sparkles
         className="pointer-events-none fixed inset-0 z-0"
-        colors={["#680016", "#DE3730", "#E3D5BB", "#ffc891"]}
+        colors={SPARKLE_COLORS}
         density={0.3}
       />
       <main className="relative z-10 mx-auto flex w-full max-w-editorial flex-1 flex-col gap-gutter-md px-page-margin py-gutter-xl md:py-section">

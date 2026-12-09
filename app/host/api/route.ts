@@ -4,8 +4,9 @@ import { getHostSession } from "@/lib/auth";
 import { getAuthEnv } from "@/lib/env";
 import {
   createInvitation,
+  getHostInvitation,
   listInvitations,
-  replaceInvitationLink,
+  replaceHostInvitationLink,
   restoreInvitation,
   reviewRsvp,
   RsvpError,
@@ -13,8 +14,11 @@ import {
   setSeatAllowance,
   withdrawInvitation,
 } from "@/lib/rsvp";
+import type { HostInvitation } from "@/lib/rsvp-contract";
 
 export const dynamic = "force-dynamic";
+
+const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 async function authorized() {
   return Boolean(await getHostSession(await headers()));
@@ -26,7 +30,25 @@ export async function GET(request: Request) {
       { error: "Sign in to manage invitations." },
       { status: 401, headers: { "Cache-Control": "no-store" } },
     );
-  const view = new URL(request.url).searchParams.get("view");
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+  const view = searchParams.get("view");
+  if (id !== null && view === null) {
+    if (!UUID_PATTERN.test(id))
+      return NextResponse.json(
+        { error: "Choose an invitation." },
+        { status: 400, headers: { "Cache-Control": "no-store" } },
+      );
+    const invitation = await getHostInvitation(id);
+    if (!invitation)
+      return NextResponse.json(
+        { error: "Invitation not found." },
+        { status: 404, headers: { "Cache-Control": "no-store" } },
+      );
+    return NextResponse.json(invitation, {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  }
   if (view !== null && view !== "withdrawn")
     return NextResponse.json(
       { error: "Choose a valid invitation list." },
@@ -97,23 +119,26 @@ export async function POST(request: Request) {
         { headers: { "Cache-Control": "private, no-store" } },
       );
     }
-    if (
-      typeof data.id !== "string" ||
-      !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(data.id)
-    ) {
+    if (typeof data.id !== "string" || !UUID_PATTERN.test(data.id)) {
       throw new RsvpError("Choose an invitation.");
     }
     if (data.action === "replace-link") {
-      const token = await replaceInvitationLink(data.id);
+      const { token, invitation } = await replaceHostInvitationLink(data.id);
       return NextResponse.json(
-        { token },
+        { token, invitation },
         { headers: { "Cache-Control": "private, no-store" } },
       );
     }
     if (data.action === "withdraw") {
       await withdrawInvitation(data.id);
-    } else if (data.action === "restore") {
-      await restoreInvitation(data.id);
+      return NextResponse.json(
+        { ok: true },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    let invitation: HostInvitation;
+    if (data.action === "restore") {
+      invitation = await restoreInvitation(data.id);
     } else if (data.action === "review") {
       if (
         (data.decision !== "approve" && data.decision !== "reject") ||
@@ -124,7 +149,7 @@ export async function POST(request: Request) {
         throw new RsvpError(
           "Choose a valid RSVP decision and reviewed guest list.",
         );
-      await reviewRsvp(data.id, {
+      invitation = await reviewRsvp(data.id, {
         decision: data.decision,
         listVersion: data.listVersion,
       });
@@ -133,7 +158,7 @@ export async function POST(request: Request) {
         throw new RsvpError("Enter a whole number of seats from 1 to 2,147,483,647.");
       if (typeof data.editRevision !== "number")
         throw new RsvpError("Reload this invitation before editing it.", 409);
-      await setSeatAllowance({
+      invitation = await setSeatAllowance({
         action: "set-seat-allowance",
         id: data.id,
         seatAllowance: data.seatAllowance,
@@ -146,12 +171,12 @@ export async function POST(request: Request) {
         data.editRevision < 0
       )
         throw new RsvpError("Reload this invitation before editing it.", 409);
-      await saveHostRsvp(data.id, data.input, data.editRevision);
+      invitation = await saveHostRsvp(data.id, data.input, data.editRevision);
     } else {
       throw new RsvpError("Choose a valid invitation action.");
     }
     return NextResponse.json(
-      { ok: true },
+      { ok: true, invitation },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {

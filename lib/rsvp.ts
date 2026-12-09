@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { asc, count, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
+import { asc, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
 import { getDb } from "./db";
 import { attendees, invitations, rsvps } from "./db/rsvp-schema";
 import { guestCanEdit, guestEventDetails } from "./event";
@@ -169,23 +169,46 @@ export async function createInvitation(input: { label: string; seatAllowance: nu
     throw new RsvpError("Enter an invitation label and a whole number of seats greater than zero.");
   }
   const [row] = await getDb().insert(invitations).values({ label, token: newToken(), seatAllowance }).returning();
-  return {
-    id: row.id,
-    label,
-    token: row.token,
-    seatAllowance,
-    attendance: null,
-    ticketPurchase: null,
-    status: "unanswered",
-    listVersion: 0,
-    editRevision: 0,
-    withdrawnAt: null,
-    attendees: [],
-  };
+  return projectHostInvitation(row, []);
 }
 
 function hostWithdrawnAt(value: Date | null): string | null {
   return value ? value.toISOString() : null;
+}
+
+function projectHostInvitation(row: InvitationRow, people: Person[]): HostInvitation {
+  return {
+    id: row.id,
+    label: row.label,
+    token: row.token,
+    seatAllowance: row.seatAllowance,
+    status: row.status,
+    attendance: row.attendance,
+    ticketPurchase: row.ticketPurchase,
+    listVersion: row.listVersion,
+    editRevision: row.editRevision,
+    withdrawnAt: hostWithdrawnAt(row.withdrawnAt),
+    attendees: people,
+  };
+}
+
+async function loadInvitationAttendees(tx: Pick<Transaction, "select">, invitationId: string): Promise<Person[]> {
+  return tx.select(personColumns)
+    .from(attendees)
+    .innerJoin(rsvps, eq(attendees.rsvpId, rsvps.id))
+    .where(eq(rsvps.invitationId, invitationId))
+    .orderBy(attendees.position);
+}
+
+export async function getHostInvitation(id: string): Promise<HostInvitation | null> {
+  const rows = await invitationWithPeople(getDb())
+    .where(eq(invitations.id, id))
+    .orderBy(attendees.position);
+  if (!rows.length) return null;
+  return projectHostInvitation(
+    rows[0].invitation,
+    rows.flatMap(({ person }) => (person ? [person] : [])),
+  );
 }
 
 export async function listInvitations(options?: { view?: "withdrawn" }): Promise<HostInvitation[]> {
@@ -193,40 +216,38 @@ export async function listInvitations(options?: { view?: "withdrawn" }): Promise
   const filter = options?.view === "withdrawn" ? isNotNull(invitations.withdrawnAt) : isNull(invitations.withdrawnAt);
   const rows = await invitationWithPeople(getDb()).where(filter).orderBy(asc(invitations.createdAt), invitations.id, attendees.position);
   const groups = new Map<string, HostInvitation>();
-  for (const { invitation: { id, label, token, seatAllowance, status, attendance, ticketPurchase, listVersion, editRevision, withdrawnAt }, person } of rows) {
-    let invitation = groups.get(id);
-    if (!invitation) {
-      invitation = {
-        id,
-        label,
-        token,
-        seatAllowance,
-        status,
-        attendance,
-        ticketPurchase,
-        listVersion,
-        editRevision,
-        withdrawnAt: hostWithdrawnAt(withdrawnAt),
-        attendees: [],
-      };
-      groups.set(id, invitation);
+  for (const { invitation, person } of rows) {
+    let group = groups.get(invitation.id);
+    if (!group) {
+      group = projectHostInvitation(invitation, []);
+      groups.set(invitation.id, group);
     }
-    if (person) invitation.attendees.push(person);
+    if (person) group.attendees.push(person);
   }
   return [...groups.values()];
 }
 
+async function updateInvitationToken(tx: Transaction, id: string) {
+  const row = await lockInvitation(tx, eq(invitations.id, id), "Invitation not found.");
+  assertLive(row);
+  const token = newToken();
+  const [updated] = await tx.update(invitations).set({ token }).where(eq(invitations.id, row.id)).returning();
+  return { row: updated, token };
+}
+
 export async function replaceInvitationLink(id: string): Promise<string> {
+  return getDb().transaction(async (tx) => (await updateInvitationToken(tx, id)).token);
+}
+
+export async function replaceHostInvitationLink(id: string): Promise<{ token: string; invitation: HostInvitation }> {
   return getDb().transaction(async (tx) => {
-    const row = await lockInvitation(tx, eq(invitations.id, id), "Invitation not found.");
-    assertLive(row);
-    const next = newToken();
-    await tx.update(invitations).set({ token: next }).where(eq(invitations.id, row.id));
-    return next;
+    const { row, token } = await updateInvitationToken(tx, id);
+    const people = await loadInvitationAttendees(tx, row.id);
+    return { token, invitation: projectHostInvitation(row, people) };
   });
 }
 
-export async function reviewRsvp(id: string, input: { decision: "approve" | "reject"; listVersion: number }) {
+export async function reviewRsvp(id: string, input: { decision: "approve" | "reject"; listVersion: number }): Promise<HostInvitation> {
   if (input.decision !== "approve" && input.decision !== "reject") throw new RsvpError("Choose an RSVP decision.");
   return getDb().transaction(async (tx) => {
     const row = await lockInvitation(tx, eq(invitations.id, id), "Invitation not found.");
@@ -234,25 +255,28 @@ export async function reviewRsvp(id: string, input: { decision: "approve" | "rej
     if (row.status !== "pending" || row.listVersion !== input.listVersion) {
       throw new RsvpError("This RSVP changed after it was opened. Reload before reviewing it.", 409);
     }
-    await tx.update(invitations).set({
+    const [updated] = await tx.update(invitations).set({
       status: input.decision === "approve" ? "confirmed" : "not-approved",
       editRevision: row.editRevision + 1,
-    }).where(eq(invitations.id, row.id));
+    }).where(eq(invitations.id, row.id)).returning();
+    const people = await loadInvitationAttendees(tx, row.id);
+    return projectHostInvitation(updated, people);
   });
 }
 
-export async function saveHostRsvp(id: string, rawInput: unknown, expectedRevision: number) {
+export async function saveHostRsvp(id: string, rawInput: unknown, expectedRevision: number): Promise<HostInvitation> {
   return getDb().transaction(async (tx) => {
     const row = await lockInvitation(tx, eq(invitations.id, id), "Invitation not found.");
     assertLive(row);
     if (row.editRevision !== expectedRevision) {
       throw new RsvpError("This RSVP changed while you were editing it. The current response has been reloaded.", 409);
     }
-    await saveRsvp(tx, row, rawInput);
+    const saved = await saveRsvp(tx, row, rawInput);
+    return projectHostInvitation(saved.row, saved.people);
   });
 }
 
-export async function setSeatAllowance(input: SetSeatAllowanceAction) {
+export async function setSeatAllowance(input: SetSeatAllowanceAction): Promise<HostInvitation> {
   if (!validSeatAllowance(input.seatAllowance)) {
     throw new RsvpError("Enter a whole number of seats from 1 to 2,147,483,647.");
   }
@@ -262,31 +286,34 @@ export async function setSeatAllowance(input: SetSeatAllowanceAction) {
     if (!Number.isInteger(input.editRevision) || input.editRevision < 0 || row.editRevision !== input.editRevision) {
       throw new RsvpError("This invitation changed while you were editing it. Review the latest state before saving again.", 409);
     }
-    const [headcount] = await tx.select({ value: count() }).from(attendees)
-      .innerJoin(rsvps, eq(attendees.rsvpId, rsvps.id))
-      .where(eq(rsvps.invitationId, row.id));
-    if (input.seatAllowance < headcount.value) {
+    const people = await loadInvitationAttendees(tx, row.id);
+    if (input.seatAllowance < people.length) {
       throw new RsvpError("The seat allowance cannot be below the attending headcount. Edit the RSVP first.");
     }
-    await tx.update(invitations).set({
+    const [updated] = await tx.update(invitations).set({
       seatAllowance: input.seatAllowance,
       editRevision: row.editRevision + 1,
-    }).where(eq(invitations.id, row.id));
+    }).where(eq(invitations.id, row.id)).returning();
+    return projectHostInvitation(updated, people);
   });
 }
 
-export async function withdrawInvitation(id: string) {
+export async function withdrawInvitation(id: string): Promise<HostInvitation> {
   return getDb().transaction(async (tx) => {
     const row = await lockInvitation(tx, eq(invitations.id, id), "Invitation not found.");
     if (row.withdrawnAt) throw new RsvpError("This invitation is already withdrawn.", 409);
-    await tx.update(invitations).set({ withdrawnAt: new Date() }).where(eq(invitations.id, row.id));
+    const [updated] = await tx.update(invitations).set({ withdrawnAt: new Date() }).where(eq(invitations.id, row.id)).returning();
+    const people = await loadInvitationAttendees(tx, row.id);
+    return projectHostInvitation(updated, people);
   });
 }
 
-export async function restoreInvitation(id: string) {
+export async function restoreInvitation(id: string): Promise<HostInvitation> {
   return getDb().transaction(async (tx) => {
     const row = await lockInvitation(tx, eq(invitations.id, id), "Invitation not found.");
     if (!row.withdrawnAt) throw new RsvpError("This invitation is not withdrawn.", 409);
-    await tx.update(invitations).set({ withdrawnAt: null }).where(eq(invitations.id, row.id));
+    const [updated] = await tx.update(invitations).set({ withdrawnAt: null }).where(eq(invitations.id, row.id)).returning();
+    const people = await loadInvitationAttendees(tx, row.id);
+    return projectHostInvitation(updated, people);
   });
 }

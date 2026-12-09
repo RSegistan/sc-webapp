@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ComponentPropsWithoutRef } from "react";
+import { memo, useEffect, useRef, type ComponentPropsWithoutRef } from "react";
 
 export type SparklesFade = "none" | "radial" | "top" | "bottom" | "left" | "right";
 
@@ -238,7 +238,7 @@ function compileShader(gl: WebGL2RenderingContext, type: number, source: string)
   return shader;
 }
 
-export function Sparkles({
+export const Sparkles = memo(function Sparkles({
   angle = 0,
   children,
   className = "",
@@ -253,7 +253,7 @@ export function Sparkles({
   interactive = true,
   opacity = 1,
   paused = false,
-  quality = 1,
+  quality = 0.6,
   size = 18,
   speed = 1,
   spin = 1,
@@ -386,25 +386,33 @@ export function Sparkles({
       fade: gl.getUniformLocation(program, "u_fade"),
     };
 
+    const MIN_FRAME_MS = 1000 / 30;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let colorData = resolveCssColors(propsRef.current.colors, root);
-    let lastColorKey = propsRef.current.colors.join("|");
+    let lastColorsRef = propsRef.current.colors;
+    let lastColorKey = lastColorsRef.join("|");
 
     let dpr = 1;
     let visible = true;
     let tabVisible = !document.hidden;
     let elapsed = 12.4;
     let lastTs = performance.now();
+    let lastDrawTs = 0;
     let rafId = 0;
+    let rootRect = root.getBoundingClientRect();
 
     const pointer = { x: -1e4, y: -1e4, active: 0, targetActive: 0 };
 
+    const updateRect = () => {
+      rootRect = root.getBoundingClientRect();
+    };
+
     const resize = () => {
-      const rect = root.getBoundingClientRect();
+      updateRect();
       const q = Math.min(1, Math.max(0.25, propsRef.current.quality));
       dpr = Math.min(window.devicePixelRatio || 1, 2) * q;
-      const w = Math.max(1, Math.round(rect.width * dpr));
-      const h = Math.max(1, Math.round(rect.height * dpr));
+      const w = Math.max(1, Math.round(rootRect.width * dpr));
+      const h = Math.max(1, Math.round(rootRect.height * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -413,14 +421,18 @@ export function Sparkles({
     };
 
     const renderFrame = (now: number) => {
+      lastDrawTs = now;
       const p = propsRef.current;
-      const dt = Math.min((now - lastTs) / 1000, 0.1);
+      const dt = Math.min(Math.max(0, (now - lastTs) / 1000), 0.1);
       lastTs = now;
 
-      const colorKey = p.colors.join("|");
-      if (colorKey !== lastColorKey) {
-        colorData = resolveCssColors(p.colors, root);
-        lastColorKey = colorKey;
+      if (p.colors !== lastColorsRef) {
+        lastColorsRef = p.colors;
+        const colorKey = p.colors.join("|");
+        if (colorKey !== lastColorKey) {
+          colorData = resolveCssColors(p.colors, root);
+          lastColorKey = colorKey;
+        }
       }
 
       if (!reducedMotion && !p.paused && p.time === undefined) {
@@ -456,7 +468,9 @@ export function Sparkles({
     };
 
     const loop = (now: number) => {
-      renderFrame(now);
+      if (now - lastDrawTs >= MIN_FRAME_MS) {
+        renderFrame(now);
+      }
       if (!reducedMotion && visible && tabVisible && propsRef.current.time === undefined) {
         rafId = requestAnimationFrame(loop);
       } else {
@@ -472,11 +486,10 @@ export function Sparkles({
 
     const onPointerMove = (e: PointerEvent) => {
       if (e.pointerType === "touch" || !propsRef.current.interactive || reducedMotion) return;
-      const rect = root.getBoundingClientRect();
-      pointer.x = e.clientX - rect.left;
-      pointer.y = e.clientY - rect.top;
+      pointer.x = e.clientX - rootRect.left;
+      pointer.y = e.clientY - rootRect.top;
       pointer.targetActive =
-        pointer.x >= 0 && pointer.x <= rect.width && pointer.y >= 0 && pointer.y <= rect.height ? 1 : 0;
+        pointer.x >= 0 && pointer.x <= rootRect.width && pointer.y >= 0 && pointer.y <= rootRect.height ? 1 : 0;
     };
 
     const onPointerLeave = () => {
@@ -510,6 +523,7 @@ export function Sparkles({
 
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerleave", onPointerLeave);
+    window.addEventListener("scroll", updateRect, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     resize();
@@ -522,6 +536,7 @@ export function Sparkles({
       io.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerleave", onPointerLeave);
+      window.removeEventListener("scroll", updateRect);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       gl.deleteVertexArray(vao);
       gl.deleteProgram(program);
@@ -546,4 +561,4 @@ export function Sparkles({
       {children ? <div className="relative z-10">{children}</div> : null}
     </div>
   );
-}
+});
