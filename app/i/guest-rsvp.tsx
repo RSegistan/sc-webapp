@@ -423,7 +423,7 @@ export function GuestRsvp({
                         name="attendance"
                         value={value}
                         aria-label={label}
-                        className="sr-only"
+                        className="absolute inset-0 m-0 size-full cursor-pointer opacity-0"
                         checked={attendance === value}
                         onChange={() => {
                           setAttendance(value);
@@ -445,11 +445,11 @@ export function GuestRsvp({
                   <p className="mb-gutter-sm font-body text-body-md text-on-surface-variant">This choice applies to everyone on this RSVP.</p>
                   <div className="grid gap-gutter-md md:grid-cols-2">
                     <label className={choiceCard}>
-                      <input type="radio" name="ticketPurchase" value="guest" className="sr-only" checked={ticketPurchase === "guest"} onChange={() => { setTicketPurchase("guest"); setError(""); }} />
+                      <input type="radio" name="ticketPurchase" value="guest" className="absolute inset-0 m-0 size-full cursor-pointer opacity-0" checked={ticketPurchase === "guest"} onChange={() => { setTicketPurchase("guest"); setError(""); }} />
                       We’ll buy our own tickets
                     </label>
                     <label className={choiceCard}>
-                      <input type="radio" name="ticketPurchase" value="host" className="sr-only" checked={ticketPurchase === "host"} onChange={() => { setTicketPurchase("host"); setError(""); }} />
+                      <input type="radio" name="ticketPurchase" value="host" className="absolute inset-0 m-0 size-full cursor-pointer opacity-0" checked={ticketPurchase === "host"} onChange={() => { setTicketPurchase("host"); setError(""); }} />
                       Please buy tickets for us
                     </label>
                   </div>
