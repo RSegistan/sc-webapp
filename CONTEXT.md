@@ -5,7 +5,7 @@ Guests use invitations to view event details and tell the host which part of the
 ## Language
 
 **Host**  
-Someone who can manage invitations and review RSVPs for the event.
+Someone who can manage invitations, review RSVPs, and manage hosts for the event.
 _Avoid_: Admin
 
 **Invitation**  
