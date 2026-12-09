@@ -1,6 +1,6 @@
 # Host management UI
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 Blocked by: 01
 
@@ -22,6 +22,10 @@ Cover the UI flows in [the spec](../spec.md) with Playwright E2E tests in `tests
 ## Workflow
 
 Use the `tdd` skill. Confirm the assigned worktree is based on integration branch `feat/admin-host-management` before work; reset onto it if not. Merge that branch's latest tip into your branch before reporting done. Commit implementation and tests.
+
+## Answer
+
+Merged `feat/02-host-management-ui` (`02cc8dd`) into `feat/admin-host-management` by fast-forward. Added `app/host/hosts/page.tsx`, `app/host/hosts/hosts-manager.tsx`, "Manage hosts" link in `app/host/host-dashboard.tsx`, `generateHostPassword` in `lib/hosts-contract.ts`, and `tests/host-management-ui.spec.ts` (4 Playwright UI tests, `npm run build`, and `npm run lint` passed).
 
 ## Comments
 
