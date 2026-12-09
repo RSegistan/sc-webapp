@@ -8,6 +8,10 @@ Issues and specs are Markdown files under `.scratch/`. See `docs/agents/issue-tr
 
 Use the five default triage labels. See `docs/agents/triage-labels.md` when recording a triage decision.
 
+### Design system
+
+Read `docs/design-system.md` before changing UI styles. Tokens live in `app/globals.css`; shared component classes live in `app/ui/classes.ts`.
+
 ### Domain docs
 
 Use the single-context layout. See `docs/agents/domain.md` before exploring domain code.

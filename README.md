@@ -2,6 +2,8 @@
 
 Guests use a private invitation link to see the event details and respond. The host and co-hosts sign in at `/host/sign-in` to manage invitations and RSVPs. The [implementation spec](.scratch/new-years-eve-2026/spec.md) describes the full flow.
 
+The visual design system (tokens, typography, components) is in [docs/design-system.md](docs/design-system.md). Tokens live in `app/globals.css`.
+
 ## Run locally
 
 Use Node.js 24 and npm. Create a development Neon database or use a local PostgreSQL server.

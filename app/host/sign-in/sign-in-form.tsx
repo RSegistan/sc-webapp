@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { alertMessage, buttonPrimary, fieldInput, fieldLabel } from "@/app/ui/classes";
 
 export function SignInForm() {
   const router = useRouter();
@@ -36,17 +37,17 @@ export function SignInForm() {
   }
 
   return (
-    <form method="post" onSubmit={submit} className="space-y-5">
-      <label className="block space-y-2 text-sm">
+    <form method="post" onSubmit={submit} className="flex flex-col gap-gutter-lg">
+      <label className={fieldLabel}>
         <span>Username</span>
-        <input name="username" autoComplete="username" required className="w-full rounded-lg border border-[#E3D5BB]/30 bg-black px-4 py-3 text-base outline-none focus:border-[#8A0A23]" />
+        <input name="username" autoComplete="username" required className={fieldInput} />
       </label>
-      <label className="block space-y-2 text-sm">
+      <label className={fieldLabel}>
         <span>Password</span>
-        <input name="password" type="password" autoComplete="current-password" required className="w-full rounded-lg border border-[#E3D5BB]/30 bg-black px-4 py-3 text-base outline-none focus:border-[#8A0A23]" />
+        <input name="password" type="password" autoComplete="current-password" required className={fieldInput} />
       </label>
-      {error && <p role="alert" className="text-sm text-[#f0a4af]">{error}</p>}
-      <button type="submit" disabled={pending} className="w-full rounded-lg bg-[#8A0A23] px-4 py-3 font-semibold text-white hover:bg-[#a10d2b] disabled:opacity-60">
+      {error && <p role="alert" className={alertMessage}>{error}</p>}
+      <button type="submit" disabled={pending} className={`${buttonPrimary} w-full`}>
         {pending ? "Signing in…" : "Sign in"}
       </button>
     </form>

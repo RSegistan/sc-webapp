@@ -5,6 +5,17 @@ import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import {
+  badge,
+  buttonPrimary,
+  buttonQuiet,
+  buttonSecondary,
+  card,
+  fieldInput,
+  fieldLabel,
+  headingPlate,
+  type BadgeTone,
+} from "@/app/ui/classes";
 import type {
   Attendance,
   HostInvitation,
@@ -27,6 +38,13 @@ const statusNames: Record<HostInvitation["status"], string> = {
   confirmed: "Confirmed",
   declined: "Declined",
   "not-approved": "Not approved",
+};
+const statusTones: Record<HostInvitation["status"], BadgeTone> = {
+  unanswered: "neutral",
+  pending: "warning",
+  confirmed: "success",
+  declined: "error",
+  "not-approved": "error",
 };
 const attendanceNames: Record<Attendance, string> = {
   dinner: "Dinner only",
@@ -186,44 +204,45 @@ export function HostDashboard({
   const catering = cateringSummary(invitations);
 
   return (
-    <main className="host-dashboard">
-      <header className="dashboard-header">
-        <div>
-          <p className="dashboard-kicker">December 31, 2026 · Panama</p>
-          <h1>Host dashboard</h1>
+    <main className="mx-auto flex min-h-screen w-full max-w-dashboard flex-col gap-gutter-xl px-page-margin py-gutter-xl md:py-section">
+      <header className="flex flex-wrap items-start justify-between gap-gutter-md border-b border-outline-variant pb-gutter-lg">
+        <div className="flex flex-col gap-gutter-sm">
+          <p className="font-mono text-mono-sm text-on-surface-variant">December 31, 2026 · Panama</p>
+          <h1 className={`${headingPlate} font-display text-headline-lg-mobile md:text-headline-lg`}>Host dashboard</h1>
         </div>
         <SignOutButton />
       </header>
+
       <section
-        className="dashboard-summary"
+        className="dashboard-summary grid grid-cols-3 gap-gutter-md"
         aria-label="Confirmed attendance counts"
       >
-        <div>
-          <span>Dinner</span>
-          <strong>{dinner.length}</strong>
-          <small>Dinner only + both</small>
+        <div className={`${card} flex flex-col gap-gutter-xs p-gutter-md`}>
+          <span className="font-label text-label-sm text-on-surface-variant">Dinner</span>
+          <strong className="font-display text-headline-lg tabular-nums text-on-surface">{dinner.length}</strong>
+          <small className="font-label text-label-sm text-on-surface-variant">Dinner only + both</small>
         </div>
-        <div>
-          <span>After-party</span>
-          <strong>{party.length}</strong>
-          <small>Party only + both</small>
+        <div className={`${card} flex flex-col gap-gutter-xs p-gutter-md`}>
+          <span className="font-label text-label-sm text-on-surface-variant">After-party</span>
+          <strong className="font-display text-headline-lg tabular-nums text-on-surface">{party.length}</strong>
+          <small className="font-label text-label-sm text-on-surface-variant">Party only + both</small>
         </div>
-        <div>
-          <span>Both</span>
-          <strong>{both.length}</strong>
-          <small>Counted in each total</small>
+        <div className={`${card} flex flex-col gap-gutter-xs p-gutter-md`}>
+          <span className="font-label text-label-sm text-on-surface-variant">Both</span>
+          <strong className="font-display text-headline-lg tabular-nums text-on-surface">{both.length}</strong>
+          <small className="font-label text-label-sm text-on-surface-variant">Counted in each total</small>
         </div>
-        <div className="catering-card">
-          <div>
-            <span>Catering summary</span>
-            <small>Confirmed dinner guests and named dietary notes</small>
+        <div className={`${card} col-span-full grid gap-gutter-sm p-gutter-md md:grid-cols-[1fr_auto] md:items-start`}>
+          <div className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-sm text-on-surface-variant">Catering summary</span>
+            <small className="font-body text-body-md text-on-surface-variant">Confirmed dinner guests and named dietary notes</small>
           </div>
-          <Button onClick={copyCatering} disabled={busy}>
+          <Button className={`${buttonSecondary} md:justify-self-end`} onClick={copyCatering} disabled={busy}>
             Copy summary
           </Button>
-          <pre>{catering}</pre>
+          <pre className="col-span-full m-0 whitespace-pre-wrap overflow-auto border-t border-outline-variant pt-gutter-sm font-body text-body-md text-on-surface">{catering}</pre>
         </div>
-        <div className="attendance-regions">
+        <div className="col-span-full grid gap-gutter-md md:grid-cols-3">
           <AttendanceRegion
             name="Dinner only"
             people={confirmed.flatMap((item) =>
@@ -239,14 +258,14 @@ export function HostDashboard({
           <AttendanceRegion name="Both" people={both} />
         </div>
       </section>
-      <section className="invitation-create">
-        <div>
-          <h2>Create a private link</h2>
-        </div>
-        <form onSubmit={create}>
-          <label>
+
+      <section className={`${card} flex flex-col gap-gutter-lg p-gutter-lg`}>
+        <h2 className="font-headline text-headline-md text-on-surface">Create a private link</h2>
+        <form onSubmit={create} className="grid gap-gutter-md md:grid-cols-[minmax(0,1fr)_8rem_auto] md:items-end">
+          <label className={fieldLabel}>
             Invitation label
             <input
+              className={fieldInput}
               value={label}
               onChange={(event) => setLabel(event.target.value)}
               required
@@ -254,9 +273,10 @@ export function HostDashboard({
               placeholder="The Rivera family"
             />
           </label>
-          <label>
+          <label className={fieldLabel}>
             Seats
             <input
+              className={fieldInput}
               type="number"
               min="1"
               step="1"
@@ -265,26 +285,27 @@ export function HostDashboard({
               required
             />
           </label>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" className={buttonPrimary} disabled={busy}>
             Create invitation
           </Button>
         </form>
       </section>
+
       {message && (
-        <p className="dashboard-message" role="status">
+        <p
+          className="sticky top-gutter-sm z-10 w-max max-w-full rounded border border-outline bg-surface-container px-gutter-md py-gutter-sm font-body text-body-md text-on-surface"
+          role="status"
+        >
           {message}
         </p>
       )}
-      <section className="invitation-list" aria-label="Invitations">
-        <div className="section-heading">
-          <div>
-            <h2>
-              Invitations <span>{invitations.length}</span>
-            </h2>
-          </div>
-        </div>
+
+      <section className="flex flex-col gap-gutter-md" aria-label="Invitations">
+        <h2 className="flex items-baseline gap-gutter-sm font-headline text-headline-md text-on-surface">
+          Invitations <span className="font-mono text-mono-md text-on-surface-variant">{invitations.length}</span>
+        </h2>
         {invitations.length === 0 ? (
-          <p className="empty-state">Your invitations will appear here.</p>
+          <p className="py-gutter-xl font-body text-body-md text-on-surface-variant">Your invitations will appear here.</p>
         ) : (
           invitations.map((invitation) => (
             <InvitationCard
@@ -323,16 +344,16 @@ function AttendanceRegion({
   people: HostInvitation["attendees"];
 }) {
   return (
-    <section aria-label={name} className="attendance-region">
-      <h2>{name}</h2>
+    <section aria-label={name} className={`${card} min-w-0 p-gutter-md`}>
+      <h2 className="font-headline text-headline-sm text-on-surface">{name}</h2>
       {people.length ? (
-        <ul>
+        <ul className="mt-gutter-sm list-disc pl-gutter-lg font-body text-body-md text-on-surface">
           {people.map((person) => (
             <li key={person.id}>{person.name}</li>
           ))}
         </ul>
       ) : (
-        <p>No confirmed guests</p>
+        <p className="mt-gutter-sm font-body text-body-md text-on-surface-variant">No confirmed guests</p>
       )}
     </section>
   );
@@ -423,33 +444,35 @@ function InvitationCard({
   }
 
   return (
-    <article className="invitation-card">
-      <header className="invitation-title">
-        <div>
-          <h3>{invitation.label}</h3>
-          <p>
+    <article className={`invitation-card ${card} flex flex-col gap-gutter-md p-gutter-lg`}>
+      <header className="flex flex-wrap items-start justify-between gap-gutter-md">
+        <div className="flex flex-col gap-gutter-xs">
+          <h3 className="font-headline text-headline-sm text-on-surface">{invitation.label}</h3>
+          <p className="flex flex-wrap items-center gap-gutter-sm font-body text-body-md text-on-surface-variant">
             {invitation.seatAllowance} seat
             {invitation.seatAllowance === 1 ? "" : "s"} ·{" "}
-            <span className={`status status-${invitation.status}`}>
+            <span className={badge(statusTones[invitation.status])}>
               {statusNames[invitation.status]}
             </span>
           </p>
         </div>
-        <div className="card-actions">
+        <div className="flex flex-wrap gap-gutter-sm">
           <Button
+            className={buttonSecondary}
             onClick={() => copyText(link, "Invitation link copied.")}
             disabled={busy}
           >
             Copy link
           </Button>
-          <Button onClick={rotate} disabled={busy}>
+          <Button className={buttonSecondary} onClick={rotate} disabled={busy}>
             Replace link
           </Button>
         </div>
       </header>
-      <p className="invitation-url">{link}</p>
+      <p className="invitation-url break-all font-mono text-mono-sm text-on-surface-variant">{link}</p>
       <Button
         ref={allowanceTrigger}
+        className={`${buttonSecondary} self-start`}
         disabled={busy || loadingDraft || allowanceEditor !== null}
         onClick={async () => {
           setLoadingDraft(true);
@@ -462,7 +485,7 @@ function InvitationCard({
       </Button>
       {allowanceEditor && (
         <form
-          className="seat-allowance-editor"
+          className="flex max-w-96 flex-col gap-gutter-md"
           onSubmit={async (event) => {
             event.preventDefault();
             const result = await mutate({
@@ -474,9 +497,10 @@ function InvitationCard({
             if (result) setAllowanceDraft(null);
           }}
         >
-          <Field>
+          <Field className={fieldLabel}>
             <FieldLabel>Seat allowance</FieldLabel>
             <Input
+              className={fieldInput}
               type="number"
               min={1}
               max={2_147_483_647}
@@ -488,9 +512,10 @@ function InvitationCard({
               onValueChange={(value) => setAllowanceDraft({ ...allowanceEditor, value })}
             />
           </Field>
-          <div className="review-actions">
-            <Button type="submit" disabled={busy}>Save</Button>
+          <div className="flex flex-wrap gap-gutter-sm">
+            <Button type="submit" className={buttonPrimary} disabled={busy}>Save</Button>
             <Button
+              className={buttonSecondary}
               disabled={busy}
               onClick={() => {
                 setAllowanceDraft(null);
@@ -503,20 +528,20 @@ function InvitationCard({
         </form>
       )}
       {invitation.attendance && invitation.attendance !== "decline" && (
-        <div className="response-detail">
+        <div className="flex flex-col gap-gutter-sm border-t border-outline-variant pt-gutter-md font-body text-body-md text-on-surface">
           <p>
-            <strong>Attendance:</strong>{" "}
+            <strong className="font-title text-title-md">Attendance:</strong>{" "}
             {attendanceNames[invitation.attendance]}
           </p>
-          {partying(invitation.attendance) && <p><strong>After-party tickets:</strong>{" "}{invitation.ticketPurchase === "host" ? `Host to buy for ${invitation.attendees.length} guests` : invitation.ticketPurchase === "guest" ? "Guests buying their own" : "Not answered"}</p>}
-          <ul>
+          {partying(invitation.attendance) && <p><strong className="font-title text-title-md">After-party tickets:</strong>{" "}{invitation.ticketPurchase === "host" ? `Host to buy for ${invitation.attendees.length} guests` : invitation.ticketPurchase === "guest" ? "Guests buying their own" : "Not answered"}</p>}
+          <ul className="list-disc pl-gutter-lg">
             {invitation.attendees.map((person) => (
               <li key={person.id}>
-                <strong>{person.name}</strong>
+                <strong className="font-title text-title-md">{person.name}</strong>
                 {person.dietary === "restriction" ? (
-                  <span> · {person.note}</span>
+                  <span className="text-on-surface-variant"> · {person.note}</span>
                 ) : person.dietary === "none" ? (
-                  <span> · No dietary restrictions</span>
+                  <span className="text-on-surface-variant"> · No dietary restrictions</span>
                 ) : null}
               </li>
             ))}
@@ -524,17 +549,18 @@ function InvitationCard({
         </div>
       )}
       {invitation.status === "pending" && (
-        <div className="review-actions">
-          <Button onClick={() => review("approve")} disabled={busy}>
+        <div className="flex flex-wrap gap-gutter-sm">
+          <Button className={buttonPrimary} onClick={() => review("approve")} disabled={busy}>
             Approve reviewed list
           </Button>
-          <Button onClick={() => review("reject")} disabled={busy}>
+          <Button className={buttonSecondary} onClick={() => review("reject")} disabled={busy}>
             Mark not approved
           </Button>
         </div>
       )}
-      <details className="host-edit" open={editOpen}>
+      <details className="border-t border-outline-variant pt-gutter-md" open={editOpen}>
         <summary
+          className="cursor-pointer font-label text-label-lg text-on-surface-variant hover:text-on-surface"
           onClick={async (event) => {
             event.preventDefault();
             if (busy || loadingDraft) return;
@@ -556,10 +582,11 @@ function InvitationCard({
         >
           Edit or cancel RSVP
         </summary>
-        <div className="edit-controls">
-          <label>
+        <div className="mt-gutter-md grid gap-gutter-md">
+          <label className={fieldLabel}>
             Attendance
             <select
+              className={fieldInput}
               value={attendance}
               onChange={(event) =>
                 setAttendance(event.target.value as Attendance)
@@ -573,9 +600,9 @@ function InvitationCard({
             </select>
           </label>
           {partying(attendance) && (
-            <label>
+            <label className={fieldLabel}>
               After-party tickets
-              <select value={ticketPurchase} onChange={(event) => setTicketPurchase(event.target.value as TicketPurchase | "")}>
+              <select className={fieldInput} value={ticketPurchase} onChange={(event) => setTicketPurchase(event.target.value as TicketPurchase | "")}>
                 <option value="">Choose who will buy tickets</option>
                 <option value="guest">Guests buying their own</option>
                 <option value="host">Host to buy for the group</option>
@@ -583,13 +610,14 @@ function InvitationCard({
             </label>
           )}
           {attendance !== "decline" && (
-            <div className="guest-editor">
+            <div className="grid gap-gutter-md">
               {guests.map((guest, index) => (
-                <fieldset key={guest.key}>
-                  <legend>Guest {index + 1}</legend>
-                  <label>
+                <fieldset key={guest.key} className="grid min-w-0 gap-gutter-md rounded border border-outline-variant p-gutter-md md:grid-cols-2">
+                  <legend className="px-gutter-xs font-label text-label-sm text-on-surface-variant">Guest {index + 1}</legend>
+                  <label className={fieldLabel}>
                     Full name
                     <input
+                      className={fieldInput}
                       aria-label={`Guest ${index + 1} name`}
                       value={guest.name}
                       onChange={(event) =>
@@ -605,9 +633,10 @@ function InvitationCard({
                   </label>
                   {attendance !== "party" && (
                     <>
-                      <label>
+                      <label className={fieldLabel}>
                         Dietary answer
                         <select
+                          className={fieldInput}
                           aria-label={`Guest ${index + 1} dietary answer`}
                           value={guest.dietary}
                           onChange={(event) =>
@@ -631,9 +660,10 @@ function InvitationCard({
                         </select>
                       </label>
                       {guest.dietary === "restriction" && (
-                        <label>
+                        <label className={`${fieldLabel} md:col-span-2`}>
                           Dietary note
                           <textarea
+                            className={fieldInput}
                             aria-label={`Guest ${index + 1} dietary note`}
                             value={guest.note}
                             onChange={(event) =>
@@ -652,6 +682,7 @@ function InvitationCard({
                   )}
                   {guests.length > 1 && (
                     <Button
+                      className={`${buttonQuiet} justify-self-start`}
                       onClick={() =>
                         setGuests((current) =>
                           current.filter((item) => item.key !== guest.key),
@@ -664,16 +695,17 @@ function InvitationCard({
                 </fieldset>
               ))}
               {guests.length < invitation.seatAllowance && (
-                <Button onClick={addGuest}>Add guest</Button>
+                <Button className={`${buttonSecondary} justify-self-start`} onClick={addGuest}>Add guest</Button>
               )}
             </div>
           )}
-          <div className="review-actions">
-            <Button onClick={save} disabled={busy}>
+          <div className="flex flex-wrap gap-gutter-sm">
+            <Button className={buttonPrimary} onClick={save} disabled={busy}>
               Save host changes
             </Button>
             {snapshot.status !== "declined" && snapshot.attendance !== null && (
               <Button
+                className={buttonSecondary}
                 disabled={busy}
                 onClick={() => {
                   void mutate({

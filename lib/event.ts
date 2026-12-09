@@ -11,7 +11,7 @@ export function guestEventDetails() {
   const { EVENT_VENUE, EVENT_DIRECTIONS_URL } = getEventEnv();
   return {
     afterParty: {
-      name: "Midnight Count Down",
+      name: "Midnight Countdown",
       venue: "W Panama",
       directionsUrl: "https://share.google/XT5p0sjfLQgLjDFpR",
     },

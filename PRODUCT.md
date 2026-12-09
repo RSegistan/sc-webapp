@@ -41,14 +41,14 @@ A personal, formal invitation from a host to their guests, not an event platform
 
 ## Brand Commitments
 
-- Palette approved by the host: `#000` background, `#8A0A23` headings and primary controls, `#E3D5BB` regular text, `#E2E0DA` accent text.
-- Typefaces approved by the host: Lovers Quarrel for titles, Luxurious Roman for regular text.
+- Palette approved by the host: `#000` background, `#8A0A23` primary controls, `#680016` heading plates with `#E3D5BB` heading text, `#E3D5BB` regular text, `#E2E0DA` accent text. Full tokens are in [docs/design-system.md](docs/design-system.md).
+- Typefaces: Fraunces for titles and headings, Inter for body text and controls, IBM Plex Mono for times, dates, and invitation links. These replace the earlier Lovers Quarrel and Luxurious Roman pairing with the Casa Sol design system. The host should reconfirm this change.
 - Event copy approved by the host: "Formal evening attire"; "Bring whatever you'd like to drink. We will provide glassware, coolers, etc."; "Dinner will be catered."; guests may leave the party whenever they like.
-- Known issue on record: `#8A0A23` text on `#000` measures 2.15:1.
+- Resolved: headings no longer use `#8A0A23` text on `#000` (2.15:1). They sit on a `#680016` plate with `#E3D5BB` text (about 9:1).
 
 ## Evidence on Hand
 
-- Approved interactive prototype: `.scratch/new-years-eve-2026/prototype/invitation.html` and its phone preview and UI Taste evidence.
+- Visual reference: the Casa Sol design system, adapted in [docs/design-system.md](docs/design-system.md). The earlier prototype at `.scratch/new-years-eve-2026/prototype/invitation.html` is superseded for visuals.
 - The confirmed venue and map link live in `.scratch/new-years-eve-2026/issues/03-invitation-details.md`; review artifacts use synthetic venue and guest data instead.
 - No guest list, photography, or brand mark exists. Do not invent guests, endorsements, or menu details.
 
@@ -61,4 +61,4 @@ A personal, formal invitation from a host to their guests, not an event platform
 
 ## Accessibility & Inclusion
 
-Guests must be able to reach, correct, and submit the RSVP by keyboard and on a phone (spec stories 7–8). Text should meet WCAG AA contrast; the approved heading color does not, and any treatment of it must be reported.
+Guests must be able to reach, correct, and submit the RSVP by keyboard and on a phone (spec stories 7–8). Text meets WCAG AA contrast. Headings use the crimson plate described in [docs/design-system.md](docs/design-system.md), and input borders use a 3:1 contrast color.

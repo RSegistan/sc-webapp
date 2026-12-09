@@ -119,7 +119,7 @@ test("guests see the after-party venue and must choose who buys tickets", async 
   const created = await invitation();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/i/${created.token}`);
-  await expect(page.getByText("Midnight Count Down at W Panama")).toBeVisible();
+  await expect(page.getByText("Midnight Countdown at W Panama")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open after-party map" })).toHaveAttribute("href", "https://share.google/XT5p0sjfLQgLjDFpR");
   await page.getByRole("radio", { name: "After-party only" }).check();
   await page.getByLabel("Guest 1 full name").fill("Taylor Guest");
