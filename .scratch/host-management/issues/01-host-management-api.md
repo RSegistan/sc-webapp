@@ -1,6 +1,6 @@
 # Host management API
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 Blocked by: none
 
@@ -18,6 +18,10 @@ Cover all API behaviors in [the spec](../spec.md) with Playwright request-level 
 ## Workflow
 
 Use the `tdd` skill. Confirm the assigned worktree is based on integration branch `feat/admin-host-management` before work; reset onto it if not. Merge that branch's latest tip into your branch before reporting done. Commit implementation and tests. Do not implement `/host/hosts` UI; that is ticket 02.
+
+## Answer
+
+Merged `feat/01-host-management-api` (`98b39df`) into `feat/admin-host-management` by fast-forward. Added `lib/hosts-contract.ts`, `lib/hosts.ts`, `app/host/hosts/api/route.ts`, and `tests/host-management-api.spec.ts` (8 Playwright API tests, `npm run build`, and `npm run lint` passed).
 
 ## Comments
 
