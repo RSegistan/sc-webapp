@@ -20,6 +20,9 @@ export const fieldLabel = "flex flex-col gap-gutter-xs font-label text-label-lg 
 
 export const card = "rounded border border-outline-variant bg-surface-container-lowest";
 
+// Guest invitation cards are slightly see-through so the sparkle background shows behind them.
+export const translucentCard = "rounded border border-outline-variant bg-surface-container-lowest/90";
+
 // Headings sit on a crimson plate so the text reads at WCAG AA contrast (the bare #8A0A23 does not).
 export const headingPlate = "inline-block w-fit rounded-sm bg-primary-container px-3 py-1 text-on-primary-container";
 

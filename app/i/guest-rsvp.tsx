@@ -7,12 +7,12 @@ import {
   buttonPrimary,
   buttonQuiet,
   buttonSecondary,
-  card,
   choiceCard,
   fieldInput,
   fieldLabel,
   headingPlate,
   textLink,
+  translucentCard,
   type BadgeTone,
 } from "@/app/ui/classes";
 import { NativeSelect, NativeSelectOption } from "@/app/ui/native-select";
@@ -261,7 +261,7 @@ export function GuestRsvp({
       </header>
 
       <section aria-label="Schedule" className="grid gap-gutter-md md:grid-cols-2">
-        <article className={`${card} flex flex-col justify-between gap-gutter-md p-gutter-lg`}>
+        <article className={`${translucentCard} flex flex-col justify-between gap-gutter-md p-gutter-lg`}>
           <div className="flex flex-col gap-gutter-md">
             <div className="flex items-center justify-between gap-gutter-sm">
               <p className="font-mono text-mono-md text-secondary tabular-nums">
@@ -278,7 +278,7 @@ export function GuestRsvp({
             <p className="font-body text-body-md text-on-surface-variant">Dinner will be catered.</p>
           </div>
         </article>
-        <article className={`${card} flex flex-col justify-between gap-gutter-md p-gutter-lg`}>
+        <article className={`${translucentCard} flex flex-col justify-between gap-gutter-md p-gutter-lg`}>
           <div className="flex flex-col gap-gutter-md">
             <div className="flex items-center justify-between gap-gutter-sm">
               <p className="font-mono text-mono-md text-secondary tabular-nums">
@@ -301,7 +301,7 @@ export function GuestRsvp({
         </article>
       </section>
 
-      <dl className={`${card} grid gap-gutter-lg p-gutter-lg md:grid-cols-2`}>
+      <dl className={`${translucentCard} grid gap-gutter-lg p-gutter-lg md:grid-cols-2`}>
         <div className="flex flex-col gap-gutter-xs">
           <dt className="font-label text-label-sm text-on-surface-variant">Dress code</dt>
           <dd className="font-title text-title-md text-on-surface">Formal evening attire</dd>
@@ -316,7 +316,7 @@ export function GuestRsvp({
         </div>
       </dl>
 
-      <section id="rsvp" className={`${card} flex scroll-mt-4 flex-col gap-gutter-lg p-gutter-lg md:p-gutter-xl`} aria-labelledby="rsvp-title">
+      <section id="rsvp" className={`${translucentCard} flex scroll-mt-4 flex-col gap-gutter-lg p-gutter-lg md:p-gutter-xl`} aria-labelledby="rsvp-title">
         <div className="flex flex-wrap items-start justify-between gap-gutter-md border-b border-outline-variant pb-gutter-md">
           <div className="flex flex-col gap-gutter-sm">
             <h2 id="rsvp-title" ref={heading} tabIndex={-1} className={`${headingPlate} font-headline text-headline-md`}>
