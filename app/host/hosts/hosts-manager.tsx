@@ -20,6 +20,7 @@ import {
 import {
   generateHostPassword,
   MIN_HOST_PASSWORD_LENGTH,
+  type HostAction,
   type HostListResponse,
   type HostSummary,
 } from "@/lib/hosts-contract";
@@ -32,6 +33,7 @@ function formatCreatedDate(iso: string) {
     year: "numeric",
     month: "short",
     day: "numeric",
+    timeZone: "UTC",
   }).format(date);
 }
 
@@ -79,7 +81,7 @@ export function HostsManager({
     setHosts(data.hosts);
   }
 
-  async function postHostAction(payload: Record<string, unknown>) {
+  async function postHostAction(payload: HostAction) {
     setBusy(true);
     setErrorMessage("");
     setStatusMessage("");
@@ -94,7 +96,15 @@ export function HostsManager({
         if (response.status === 401) router.replace("/host/sign-in");
         throw new Error(body.error ?? "The host action could not be completed.");
       }
-      await refreshHosts();
+      try {
+        await refreshHosts();
+      } catch (refreshError) {
+        setErrorMessage(
+          refreshError instanceof Error
+            ? refreshError.message
+            : "Could not load the latest host list. Try again.",
+        );
+      }
       return body;
     } catch (error) {
       setErrorMessage(
@@ -251,8 +261,8 @@ export function HostsManager({
               placeholder="elena@example.com"
             />
           </Field>
-          <div className="flex items-end gap-gutter-sm">
-            <Field className={`${fieldLabel} flex-1`}>
+          <div className="flex flex-wrap items-end gap-gutter-sm">
+            <Field className={`${fieldLabel} min-w-0 flex-1`}>
               <FieldLabel>Password</FieldLabel>
               <Input
                 className={`${fieldInput} font-mono text-mono-sm`}

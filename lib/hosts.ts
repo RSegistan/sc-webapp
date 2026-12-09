@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
-import { and, asc, count, eq, ne } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { account, session, user } from "@/lib/db/auth-schema";
 import {
@@ -21,7 +21,7 @@ export class HostError extends Error {
   }
 }
 
-export function toHostSummary(row: {
+function toHostSummary(row: {
   id: string;
   name: string;
   username: string | null;
@@ -72,7 +72,7 @@ export async function createHost(input: {
   password: string;
 }): Promise<HostSummary> {
   const name = input.name.trim();
-  const displayUsername = input.username.trim();
+  const displayUsername = input.username;
   const usernameLower = displayUsername.toLowerCase();
   const email = input.email.trim().toLowerCase();
   const password = input.password;
@@ -213,16 +213,17 @@ export async function removeHost(input: {
   }
 
   await getDb().transaction(async (tx) => {
-    const [existing] = await tx
+    const lockedHosts = await tx
       .select({ id: user.id })
       .from(user)
-      .where(eq(user.id, hostId));
-    if (!existing) {
+      .orderBy(asc(user.id))
+      .for("update");
+
+    if (!lockedHosts.some((row) => row.id === hostId)) {
       throw new HostError("Host not found.", 404);
     }
 
-    const [{ total }] = await tx.select({ total: count() }).from(user);
-    if (total <= 1) {
+    if (lockedHosts.length <= 1) {
       throw new HostError("Cannot remove the last remaining host.", 400);
     }
 
