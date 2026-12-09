@@ -13,6 +13,8 @@ test("guest can recover from invalid input, submit dinner, and edit attendance w
   expect(response?.headers()["referrer-policy"]).toBe("no-referrer");
   await expect(page.getByRole("heading", { name: "New Year's Eve" })).toBeVisible();
   await expect(page.getByText("Sample Venue, Suite 4")).toBeVisible();
+  await expect(page.getByText("$35 per person")).toBeVisible();
+  await expect(page.getByText("$45 per person + 10% service + 7% tax")).toBeVisible();
   await expect(page.getByText("This invitation covers 2 guests.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open map" })).toHaveAttribute("href", "https://example.com/sample-directions");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

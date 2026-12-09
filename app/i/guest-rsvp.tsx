@@ -277,6 +277,9 @@ export function GuestRsvp({
             </a>
             <p className="font-body text-body-md text-on-surface-variant">Dinner will be catered.</p>
           </div>
+          <p className="border-t border-outline-variant pt-gutter-md font-mono text-mono-md text-on-surface tabular-nums">
+            $35 per person
+          </p>
         </article>
         <article className={`${translucentCard} flex flex-col justify-between gap-gutter-md p-gutter-lg`}>
           <div className="flex flex-col gap-gutter-md">
@@ -298,6 +301,9 @@ export function GuestRsvp({
             <p className="font-body text-body-md text-on-surface-variant">Tickets are required. Tell us below who will buy them for your group.</p>
             <p className="font-body text-body-md text-on-surface-variant">Head home whenever you&apos;d like.</p>
           </div>
+          <p className="border-t border-outline-variant pt-gutter-md font-mono text-mono-md text-on-surface tabular-nums">
+            $45 per person + 10% service + 7% tax
+          </p>
         </article>
       </section>
 
