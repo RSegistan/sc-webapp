@@ -8,6 +8,7 @@ import {
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/react/segmented-control";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -247,7 +248,12 @@ export function HostDashboard({
           <p className="font-mono text-mono-sm text-on-surface-variant">December 31, 2026 · Panama</p>
           <h1 className={`${headingPlate} font-display text-headline-lg-mobile md:text-headline-lg`}>Host dashboard</h1>
         </div>
-        <SignOutButton />
+        <div className="flex flex-wrap items-start gap-gutter-sm">
+          <Link href="/host/hosts" className={buttonSecondary}>
+            Manage hosts
+          </Link>
+          <SignOutButton />
+        </div>
       </header>
 
       <section

@@ -51,3 +51,16 @@ export function isValidHostPassword(value: string): boolean {
 export function isValidHostEmail(value: string): boolean {
   return HOST_EMAIL_PATTERN.test(value);
 }
+
+const PASSWORD_ALPHABET =
+  "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*-_";
+
+export function generateHostPassword(length = 16): string {
+  const bytes = new Uint32Array(length);
+  globalThis.crypto.getRandomValues(bytes);
+  let result = "";
+  for (let i = 0; i < length; i += 1) {
+    result += PASSWORD_ALPHABET[bytes[i] % PASSWORD_ALPHABET.length];
+  }
+  return result;
+}
