@@ -177,4 +177,93 @@
     background-color: var(--color-warning-container);
     color: var(--color-on-warning-container);
   }
+
+  .surface-enter {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    transition:
+      opacity var(--duration-surface-enter) var(--ease-surface-enter),
+      transform var(--duration-surface-enter) var(--ease-surface-enter);
+  }
+
+  @starting-style {
+    .surface-enter {
+      opacity: 0;
+      transform: translateY(6px) scale(0.97);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .surface-enter {
+      transform: none;
+      transition: opacity var(--duration-state-change) var(--ease-state-change);
+    }
+
+    @starting-style {
+      .surface-enter {
+        opacity: 0;
+        transform: none;
+      }
+    }
+  }
+
+  .section-enter {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    transition:
+      opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
+      transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  @starting-style {
+    .section-enter {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .section-enter {
+      transform: none;
+      transition: opacity var(--duration-state-change) var(--ease-state-change);
+    }
+
+    @starting-style {
+      .section-enter {
+        opacity: 0;
+        transform: none;
+      }
+    }
+  }
+
+  .pressable {
+    transition:
+      color var(--duration-state-change) var(--ease-state-change),
+      background-color var(--duration-state-change) var(--ease-state-change),
+      border-color var(--duration-state-change) var(--ease-state-change),
+      transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .pressable:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .pressable-card:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pressable,
+    .pressable-card {
+      transition:
+        color var(--duration-state-change) var(--ease-state-change),
+        background-color var(--duration-state-change) var(--ease-state-change),
+        border-color var(--duration-state-change) var(--ease-state-change);
+    }
+
+    .pressable:active:not(:disabled),
+    .pressable-card:active:not(:disabled) {
+      transform: none;
+    }
+  }
 }

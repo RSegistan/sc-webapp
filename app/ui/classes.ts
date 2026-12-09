@@ -3,7 +3,7 @@
 // Colors and sizes resolve to the @theme tokens in app/globals.css.
 
 export const buttonBase =
-  "inline-flex min-h-11 cursor-pointer items-center justify-center gap-gutter-sm rounded border px-gutter-md py-2 font-label text-label-lg transition-colors duration-state-change ease-state-change disabled:cursor-default disabled:opacity-50";
+  "inline-flex min-h-11 cursor-pointer items-center justify-center gap-gutter-sm rounded border px-gutter-md py-2 font-label text-label-lg pressable disabled:cursor-default disabled:opacity-50";
 
 export const buttonPrimary = `${buttonBase} border-primary bg-primary text-on-primary hover:bg-primary-container`;
 
@@ -47,4 +47,4 @@ export const textLink = "text-on-surface-variant underline underline-offset-4 ho
 
 // Tinted surface for the selected state of a choice, matching the design's selected tier.
 export const choiceCard =
-  "relative flex min-h-11 cursor-pointer flex-col items-start justify-center gap-gutter-xs rounded border border-outline-variant bg-surface-container-lowest p-gutter-md text-left font-title text-title-md text-on-surface transition-colors duration-state-change ease-state-change hover:border-primary has-[:checked]:border-primary has-[:checked]:bg-surface has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-on-surface-variant";
+  "relative flex min-h-11 cursor-pointer flex-col items-start justify-center gap-gutter-xs rounded border border-outline-variant bg-surface-container-lowest p-gutter-md text-left font-title text-title-md text-on-surface pressable pressable-card hover:border-primary has-[:checked]:border-primary has-[:checked]:bg-surface has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-on-surface-variant";

@@ -348,7 +348,7 @@ export function GuestRsvp({
         </div>
 
         {summary === "closed" || summary === "response" ? (
-          <div className="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface-container p-gutter-md" aria-live="polite">
+          <div className="surface-enter flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface-container p-gutter-md" aria-live="polite">
             <div className="flex flex-wrap items-center gap-gutter-sm">
               <strong className={badge(summary === "closed" ? "neutral" : responseStatus.tone)}>
                 {summary === "closed" ? "RSVPs closed" : responseStatus.title}
@@ -394,7 +394,7 @@ export function GuestRsvp({
             )}
             {confirmCancel && (
               <div
-                className="flex flex-wrap items-center gap-gutter-sm border-t border-outline-variant pt-gutter-sm"
+                className="section-enter flex flex-wrap items-center gap-gutter-sm border-t border-outline-variant pt-gutter-sm"
                 role="group"
                 aria-label="Confirm cancellation"
               >
@@ -417,7 +417,7 @@ export function GuestRsvp({
             )}
           </div>
         ) : (
-          <form onSubmit={submit} noValidate aria-busy={busy} className="flex flex-col gap-gutter-lg">
+          <form onSubmit={submit} noValidate aria-busy={busy} className="surface-enter flex flex-col gap-gutter-lg">
             <fieldset disabled={busy} className="flex min-w-0 flex-col gap-gutter-lg border-0 p-0 disabled:opacity-70">
               <fieldset className="flex min-w-0 flex-col gap-gutter-sm border-0 p-0">
                 <legend className="mb-gutter-sm font-label text-label-lg text-on-surface">Which parts of the evening are you attending?</legend>
@@ -448,7 +448,7 @@ export function GuestRsvp({
               </fieldset>
 
               {(attendance === "party" || attendance === "both") && (
-                <fieldset className="flex min-w-0 flex-col gap-gutter-sm border-0 p-0">
+                <fieldset className="section-enter flex min-w-0 flex-col gap-gutter-sm border-0 p-0">
                   <legend className="mb-gutter-xs font-label text-label-lg text-on-surface">Who will buy the after-party tickets?</legend>
                   <p className="mb-gutter-sm font-body text-body-md text-on-surface-variant">This choice applies to everyone on this RSVP.</p>
                   <div className="grid gap-gutter-md md:grid-cols-2">
@@ -466,7 +466,7 @@ export function GuestRsvp({
 
               <div className="flex flex-col gap-gutter-lg">
                 {rows.map((row, index) => (
-                  <div className="grid gap-gutter-md border-t border-outline-variant pt-gutter-lg first:border-t-0 first:pt-0" key={row.key}>
+                  <div className="section-enter grid gap-gutter-md border-t border-outline-variant pt-gutter-lg first:border-t-0 first:pt-0" key={row.key}>
                     <label className={fieldLabel}>
                       Guest {index + 1} full name
                       <input
@@ -497,7 +497,7 @@ export function GuestRsvp({
                     </label>
                     {attendance && attendance !== "party" && (
                       <>
-                        <label className={fieldLabel}>
+                        <label className={`${fieldLabel} section-enter`}>
                           Food allergies or dietary restrictions
                           <NativeSelect
                             value={row.dietary}
@@ -530,7 +530,7 @@ export function GuestRsvp({
                           </NativeSelect>
                         </label>
                         {row.dietary === "restriction" && (
-                          <label className={fieldLabel}>
+                          <label className={`${fieldLabel} section-enter`}>
                             Dietary details
                             <textarea
                               className={fieldInput}
@@ -616,7 +616,7 @@ export function GuestRsvp({
           </form>
         )}
         {error && (
-          <p className={alertMessage} role="alert">
+          <p className={`${alertMessage} section-enter`} role="alert">
             {error}
           </p>
         )}
